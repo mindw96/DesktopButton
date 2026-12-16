@@ -1,3 +1,27 @@
+# Mac App Store 1.2.0 (15) 심사 제출
+
+2026년 12월 16일 23:31 KST에 심사를 신청했습니다. [접수 기록](submission-status.json)
+
+macOS 13 이상 · 직접 배포판 0.5.0 (7)과 공통 기능 · [기능 설계 및 사전 검사](../OS-27.3.md)
+
+### 한국어 업데이트 설명
+
+- ⌘F로 파일 이름을 검색하고 이미지, PDF, 폴더, 오늘 수정한 항목으로 결과를 좁혀 보세요.
+- 사진 앱에서 고른 사진과 폴더의 파일을 한 번에 다른 앱으로 드래그할 수 있습니다. macOS 27.3부터는 가로 사진과 세로 사진을 따로 고를 수 있습니다.
+- 선택한 파일을 공유 메뉴에서 AirDrop 등으로 보내거나 Finder에서 위치를 확인할 수 있습니다.
+- 단축어로 연결한 폴더, 오늘 수정한 이미지, PDF 목록을 바로 열 수 있습니다.
+
+### English release notes
+
+- Press ⌘F to search by filename and filter by images, PDFs, folders, or items modified today.
+- Drag photos from Photos and files from your folder together into another app. On macOS 27.3 or later, you can also filter photos by landscape or portrait orientation.
+- Share selected files through AirDrop or other macOS services, or reveal them in Finder.
+- Use Shortcuts to open your connected folder, images modified today, or PDFs.
+
+### 검증 범위
+
+단축어는 앱을 전면으로 열고 목록을 표시합니다. 사진은 시스템 선택기에서 사용자가 직접 고르며, Finder에서 연결한 폴더 파일과 함께 전달할 수 있습니다. App Store 심사 자료에는 실제 사용과 검증을 마친 내용만 포함합니다.
+
 # Mac App Store 1.1.1 (14) 업데이트 준비
 
 로컬 실행 앱은 `build/Preview-1.1.1-build14/Folder In Bar.app`, Store용 패키지는 `build/AppStore/export-14/Folder In Bar.pkg`입니다. [빌드 검증 기록](../../VALIDATION.md)
@@ -18,7 +42,7 @@
 
 ## Mac App Store 1.1.0 (13)
 
-2026년 11월 17일 23:56 KST에 기존 1.0.0 (8) 심사 건을 1.1.0 (13)으로 재제출했습니다. App Store Connect에서 **심사 대기 중**을 확인했습니다. [접수 기록](submission-status.json)
+2026년 11월 17일 23:56 KST에 기존 1.0.0 (8) 심사 건을 1.1.0 (13)으로 재제출했습니다. App Store Connect에서 **심사 대기 중**을 확인했습니다. [당시 접수 기록](submission-13.json)
 
 ## 추가 기능
 

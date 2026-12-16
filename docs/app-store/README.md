@@ -1,9 +1,8 @@
 # Mac App Store 제출 자료
 
-2026년 11월 17일 23:56 KST에 기존 심사 건을 Folder In Bar 1.1.0 (빌드 13)으로 재제출했습니다. 심사 상세 화면에서 **심사 대기 중**을 확인했습니다. 무료 배포와 심사 승인 후 자동 공개는 사용자가 선택한 설정입니다. [접수 기록](submission-status.json) · [1.1.0 변경 사항](next-update.md)
+2026년 12월 16일 23:31 KST에 Folder In Bar 1.2.0 (빌드 15)을 제출했습니다. [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/d1d38939-8288-4b4e-a201-ae920d1211b5)에서 **심사 대기 중**을 확인했습니다. 승인 후 모든 사용자에게 자동 출시하고 기존 평가를 유지하는 설정입니다. [접수 기록](submission-status.json) · [업데이트 내용](next-update.md)
 
-- [현재 심사 제출](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/300e1df9-cc84-4dbe-a400-e22743269327): `300e1df9-cc84-4dbe-a400-e22743269327`
-- 빌드 13 소스: `8cbd36dae8bd21729205f14545ef8154a126c306`
+이전 버전 1.1.0 (빌드 13)은 [심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/300e1df9-cc84-4dbe-a400-e22743269327)에서 승인됨으로 확인했습니다. [당시 접수 기록](submission-13.json)은 제출 시점의 상태를 보존합니다.
 
 드래그 기능은 이 Store 빌드와 현재 소스에 포함되며, 공개된 GitHub 0.4.0 배포본에는 아직 포함되지 않았습니다.
 
