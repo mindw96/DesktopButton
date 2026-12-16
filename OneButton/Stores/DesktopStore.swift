@@ -4,6 +4,9 @@ import Combine
 @MainActor
 final class DesktopStore: ObservableObject {
     @Published private(set) var items: [DesktopItem] = []
+    @Published private(set) var filter = FolderFilter()
+    var totalItemCount: Int { sortedItems.count }
+    var isFilteringDates: Bool { filter.modifiedToday && !hasModifiedDates && !sortedItems.isEmpty }
     @Published private(set) var isLoading = false
     @Published private(set) var isChoosingFolder = false
     @Published private(set) var folderURL: URL?
@@ -21,14 +24,22 @@ final class DesktopStore: ObservableObject {
 
     private let defaults: UserDefaults
     private let access: DesktopAccess
-    private let loadFolder: (DesktopSort) async throws -> DesktopSnapshot?
+    private let loadFolder: (DesktopSort, Bool) async throws -> DesktopSnapshot?
+    private var sortedItems: [DesktopItem] = []
+    private var hasModifiedDates = false
+    private var needsModifiedDates: Bool { filter.modifiedToday || sortCriterion == .modified }
     private var folderIdentity: String?
     private var generation = 0
     private var operationError: String?
 
+    convenience init(defaults: UserDefaults = .standard,
+                     loadFolder: @escaping (DesktopSort) async throws -> DesktopSnapshot?) {
+        self.init(defaults: defaults) { sort, _ in try await loadFolder(sort) }
+    }
+
     init(
         defaults: UserDefaults = .standard,
-        loadFolder: ((DesktopSort) async throws -> DesktopSnapshot?)? = nil
+        loadFolder: ((DesktopSort, Bool) async throws -> DesktopSnapshot?)? = nil
     ) {
         let access = DesktopAccess(defaults: defaults)
         self.defaults = defaults
@@ -36,26 +47,47 @@ final class DesktopStore: ObservableObject {
         self.sortDirection = DesktopSortDirection(rawValue: defaults.string(forKey: "desktopSortDirection") ?? "") ?? .ascending
         self.access = access
         self.hasConnection = access.hasBookmark
-        self.loadFolder = loadFolder ?? { try await access.loadFolder(for: $0) }
+        self.loadFolder = loadFolder ?? { try await access.loadFolder(for: $0, includeModifiedDate: $1) }
+    }
+
+    func setFilter(_ filter: FolderFilter) async {
+        guard self.filter != filter else { return }
+        let enteringToday = filter.modifiedToday && !self.filter.modifiedToday
+        self.filter = filter
+        projectItems()
+        // A running refresh started without the date requirement. Supersede it,
+        // but never re-enumerate for query edits, extension filters or clearing.
+        if enteringToday && (isLoading || (!hasModifiedDates && folderURL != nil)) {
+            await refresh()
+        }
+    }
+
+    func refresh(applying filter: FolderFilter) async {
+        self.filter = filter
+        projectItems()
+        await refresh()
     }
 
     func refresh() async {
         guard !isChoosingFolder else { return }
         generation += 1
         let request = generation
+        let includeModifiedDate = needsModifiedDates
         isLoading = true
         defer {
             if request == generation { isLoading = false }
         }
         do {
-            let snapshot = try await loadFolder(sortCriterion)
+            let snapshot = try await loadFolder(sortCriterion, includeModifiedDate)
             guard request == generation else { return }
-            apply(snapshot)
+            apply(snapshot, includesModifiedDate: includeModifiedDate)
             errorMessage = operationError
         } catch {
             guard request == generation else { return }
             folderURL = nil
             folderIdentity = nil
+            sortedItems = []
+            hasModifiedDates = false
             items = []
             hasConnection = access.hasBookmark || hasConnection
             let loadError = String(localized: "Could not load the file list.\n\(error.localizedDescription)")
@@ -69,9 +101,10 @@ final class DesktopStore: ObservableObject {
         isLoading = false
         isChoosingFolder = true
         let requestedSort = sortCriterion
+        let includeModifiedDate = needsModifiedDates
         do {
-            if let snapshot = try await access.chooseFolder(for: requestedSort) {
-                apply(snapshot)
+            if let snapshot = try await access.chooseFolder(for: requestedSort, includeModifiedDate: includeModifiedDate) {
+                apply(snapshot, includesModifiedDate: includeModifiedDate)
                 operationError = nil
                 errorMessage = nil
             }
@@ -79,14 +112,18 @@ final class DesktopStore: ObservableObject {
             errorMessage = String(localized: "Could not connect the folder.\n\(error.localizedDescription)")
         }
         isChoosingFolder = false
-        if sortCriterion != requestedSort && sortCriterion != .name && hasConnection { await refresh() }
+        if hasConnection && (isFilteringDates || (sortCriterion != requestedSort && sortCriterion != .name)) {
+            await refresh()
+        }
     }
 
-    private func apply(_ snapshot: DesktopSnapshot?) {
+    private func apply(_ snapshot: DesktopSnapshot?, includesModifiedDate: Bool) {
         folderURL = snapshot?.url
         // A real snapshot carries the identity checked during authorized enumeration.
         folderIdentity = access.connectedFolderIdentity ?? folderURL.flatMap(DesktopAccess.folderIdentity(at:))
-        items = sortCriterion.sorted(snapshot?.items ?? [], direction: sortDirection)
+        hasModifiedDates = includesModifiedDate && snapshot != nil
+        sortedItems = sortCriterion.sorted(snapshot?.items ?? [], direction: sortDirection)
+        projectItems()
         hasConnection = snapshot != nil || access.hasBookmark
     }
 
@@ -102,7 +139,7 @@ final class DesktopStore: ObservableObject {
     }
 
     func open(_ item: DesktopItem) async -> Bool {
-        guard !isChoosingFolder, !isTrashing, openingURL == nil else { return false }
+        guard !isFilteringDates, !isChoosingFolder, !isTrashing, openingURL == nil else { return false }
         guard let folderURL, let key = item.selectionKey, items.contains(where: { $0.selectionKey == key }) else {
             operationError = DesktopAccess.AccessError.changedFolder.localizedDescription
             errorMessage = operationError
@@ -123,17 +160,30 @@ final class DesktopStore: ObservableObject {
         }
     }
 
+    func reportError(_ message: String) {
+        errorMessage = message
+    }
+
     func dismissError() {
         operationError = nil
         errorMessage = nil
     }
 
     private func sortItems() {
-        items = sortCriterion.sorted(items, direction: sortDirection)
+        sortedItems = sortCriterion.sorted(sortedItems, direction: sortDirection)
+        projectItems()
+    }
+
+    private func projectItems() {
+        // Preserve matching selections while the first date lookup is pending.
+        // The view hides this interim projection and all item actions are blocked.
+        var projection = filter
+        if isFilteringDates { projection.modifiedToday = false }
+        items = projection.applying(to: sortedItems)
     }
 
     func moveToTrash(_ selection: [DesktopItem]) async {
-        guard !selection.isEmpty, !isChoosingFolder, !isTrashing, openingURL == nil else { return }
+        guard !selection.isEmpty, !isFilteringDates, !isChoosingFolder, !isTrashing, openingURL == nil else { return }
         guard let folderURL, containsSelection(selection, in: folderURL) else {
             operationError = DesktopAccess.AccessError.changedItem.localizedDescription
             errorMessage = operationError
@@ -151,7 +201,7 @@ final class DesktopStore: ObservableObject {
     }
 
     func dragURLs(for selection: [DesktopItem]) -> [URL] {
-        guard !selection.isEmpty, !isChoosingFolder, !isTrashing, openingURL == nil else { return [] }
+        guard !selection.isEmpty, !isFilteringDates, !isChoosingFolder, !isTrashing, openingURL == nil else { return [] }
         guard let folderURL, let folderIdentity, folderIdentity == DesktopAccess.folderIdentity(at: folderURL),
               containsSelection(selection, in: folderURL) else {
             errorMessage = DesktopAccess.AccessError.changedFolder.localizedDescription

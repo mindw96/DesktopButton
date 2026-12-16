@@ -3,13 +3,7 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
     try require(AXIsProcessTrusted(), "Accessibility permission is unavailable")
     try require(NSWorkspace.shared.frontmostApplication?.bundleIdentifier != "com.apple.loginwindow",
                 "The Mac is locked; no UI input was sent")
-    try require(sourceURL.pathComponents.contains("Debug")
-                && Bundle(url: sourceURL)?.bundleIdentifier == "com.onebutton.desktop"
-                && Bundle(url: sourceURL)?.object(forInfoDictionaryKey: "SUFeedURL") == nil,
-                "Use the Store Debug app with isolated test preferences")
-    try require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.onebutton.desktop").isEmpty,
-                "Quit the existing Folder In Bar instance before this isolated test")
-    try requireSandboxed(sourceURL)
+    try requireStoreTestApp(sourceURL)
     let artifacts = root.appendingPathComponent(".test-artifacts")
     try FileManager.default.createDirectory(at: artifacts, withIntermediateDirectories: true)
     var results: [[String: Any]] = []
@@ -26,6 +20,8 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
             stopDragApp(process)
             try? FileManager.default.removeItem(at: folder)
         }
+        process.activate(options: [])
+        pumpRunLoop(1)
         let app = AXUIElementCreateApplication(process.processIdentifier)
         func text(_ english: String, _ korean: String) -> String { language == "en" ? english : korean }
         func expect(_ english: String, _ korean: String) throws {
@@ -41,9 +37,11 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         try expect("Refresh", "새로고침")
         try expect("Settings", "설정")
         try expect("Quit", "종료")
+        try expect("Add from Photos", "사진에서 추가")
         screenshot(process.processIdentifier, to: artifacts.appendingPathComponent("localization-\(language)-onboarding.png"))
         print("PASS \(language): onboarding and toolbar labels")
 
+        try showTestPanel(process, at: sourceURL, in: app)
         try press(identified("desktop.sort", in: app), "localized sort menu")
         for pair in [("Name", "이름"), ("Kind", "종류"), ("Size", "크기"), ("Tags", "태그"),
                      ("Application", "응용 프로그램"), ("Ascending", "오름차순"), ("Descending", "내림차순")] {
@@ -89,11 +87,12 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
             field = elementValue(app, kAXFocusedUIElementAttribute)
             return field.map { [kAXTextFieldRole, kAXComboBoxRole].contains(value($0, kAXRoleAttribute) as? String ?? "") } == true
         }, "Picker path field missing")
-        if let field { try clickObserved(field) }
-        try key(0, to: process.processIdentifier, flags: .maskCommand, system: true)
-        pumpRunLoop(0.2)
-        try typeText(folder.path)
-        try require(until(3) { field.flatMap { value($0, kAXValueAttribute) as? String } == folder.path }, "Unexpected picker path")
+        guard let field else { throw SmokeFailure(description: "Picker path field disappeared") }
+        try require(AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, folder.path as CFString) == .success,
+                    "Could not set test directory in folder picker")
+        try require(until(3) { value(field, kAXValueAttribute) as? String == folder.path }, "Unexpected picker path")
+        try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == process.processIdentifier,
+                    "Picker lost focus before confirmation")
         try key(36, to: process.processIdentifier, system: true)
         try require(until(4) { labeled(folder.lastPathComponent, in: app) != nil }, "Picker did not navigate to fixture")
         try press(labeled(text("Connect", "연결"), in: app), "confirm isolated folder")
@@ -102,6 +101,14 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         try expect("0 items", "0개 항목")
         try verifyFolderName(folder.lastPathComponent, in: app)
         try expect("Reconnect Folder…", "폴더 다시 연결…")
+        try expect("Search", "검색")
+        try press(identified("desktop.search", in: app), "localized search")
+        for pair in [("All", "전체"), ("Images", "이미지"), ("Folders", "폴더"), ("Today", "오늘"), ("Done", "완료")] {
+            try expect(pair.0, pair.1)
+        }
+        try press(identified("desktop.search.done", in: app), "dismiss search")
+        try require(until(3) { identified("desktop.search.field", in: app) == nil }, "Search did not close")
+        print("PASS \(language): Photos button and search filters")
         for (file, count) in [(document, 1), (second, 2)] {
             try original.write(to: file)
             try press(identified("desktop.refresh", in: app), "refresh localized file count")
@@ -126,6 +133,7 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
                 item = parent
             }
             try require(selected, "Single click did not select fixture")
+            try expect("Share…", "공유…")
             try doubleClickObserved(identified("desktop.item.\(document.lastPathComponent)", in: app)!)
             try closeDragFixtureDocument(document)
             try require(until(3) { identified("desktop.sort", in: app) == nil }, "Double-click did not close popup")

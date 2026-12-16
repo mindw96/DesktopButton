@@ -25,21 +25,22 @@ final class DesktopAccess {
         active?.url.stopAccessingSecurityScopedResource()
     }
 
-    func loadFolder(for sort: DesktopSort = .name) async throws -> DesktopSnapshot? {
+    func loadFolder(for sort: DesktopSort = .name, includeModifiedDate: Bool = false) async throws -> DesktopSnapshot? {
         try await withFolderAccess { url, identity in
-            try await Self.snapshot(of: url, identity: identity, sort: sort)
+            try await Self.snapshot(of: url, identity: identity, sort: sort, includeModifiedDate: includeModifiedDate)
         }
     }
 
-    private static func snapshot(of url: URL, identity: String, sort: DesktopSort) async throws -> DesktopSnapshot {
+    private static func snapshot(of url: URL, identity: String, sort: DesktopSort,
+                                 includeModifiedDate: Bool) async throws -> DesktopSnapshot {
         try await Task.detached(priority: .userInitiated) {
-            let items = try DesktopItem.contents(of: url, for: sort)
+            let items = try DesktopItem.contents(of: url, for: sort, includeModifiedDate: includeModifiedDate)
             guard folderIdentity(at: url) == identity else { throw AccessError.permissionDenied }
             return (url, items)
         }.value
     }
 
-    func chooseFolder(for sort: DesktopSort = .name) async throws -> DesktopSnapshot? {
+    func chooseFolder(for sort: DesktopSort = .name, includeModifiedDate: Bool = false) async throws -> DesktopSnapshot? {
         let panel = NSOpenPanel()
         panel.title = String(localized: "Connect Folder")
         panel.message = String(localized: "Choose a folder to open or share its items, or move them to the Trash after confirmation.")
@@ -63,7 +64,7 @@ final class DesktopAccess {
             if !connected { url.stopAccessingSecurityScopedResource() }
         }
         guard let identity = Self.folderIdentity(at: url) else { throw AccessError.invalidFolder }
-        let snapshot = try await Self.snapshot(of: url, identity: identity, sort: sort)
+        let snapshot = try await Self.snapshot(of: url, identity: identity, sort: sort, includeModifiedDate: includeModifiedDate)
         let bookmark = try url.bookmarkData(
             options: [.withSecurityScope],
             includingResourceValuesForKeys: nil,

@@ -100,7 +100,19 @@ func runSortChecks(root: URL, sourceURL: URL) throws {
     }
     func chooseIconSize(_ size: String, title: String) throws {
         try showFiles()
-        try press(identified("desktop.settings", in: app), "settings menu for icon size")
+        guard let settings = identified("desktop.settings", in: app) else {
+            throw SmokeFailure(description: "Missing settings")
+        }
+        let bounds = try observedFrame(settings)
+        var hit: AXUIElement?
+        var owner: pid_t = -1
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(bounds.midX), Float(bounds.midY), &hit) == .success,
+              let hit, AXUIElementGetPid(hit, &owner) == .success, owner == process.processIdentifier else {
+            throw SmokeFailure(description: "Settings control covered")
+        }
+        try clickObserved(settings)
+        try require(until(4) { identified("desktop.icon-size", in: app) != nil || labeled("아이콘 크기", in: app) != nil },
+                    "Icon size menu did not appear")
         let submenu = identified("desktop.icon-size", in: app) ?? labeled("아이콘 크기", in: app)
         guard let submenu else { throw SmokeFailure(description: "Icon size submenu missing") }
         try hoverObserved(submenu)

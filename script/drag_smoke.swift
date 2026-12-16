@@ -201,6 +201,38 @@ func showTestPanel(_ process: NSRunningApplication, at sourceURL: URL, in app: A
     try require(displays.contains(where: { $0.contains(observed) }), "Test popup remains outside physical displays")
 }
 
+func connectTestFolder(_ folder: URL, source: NSRunningApplication, sourceURL: URL, sourceAX: AXUIElement) throws {
+    try showTestPanel(source, at: sourceURL, in: sourceAX)
+    try require(until(5) { identified("desktop.connect", in: sourceAX) != nil }, "Connect control missing")
+    try press(identified("desktop.connect", in: sourceAX), "connect test folder")
+    try require(until(5) { labeled("연결", in: sourceAX) != nil }, "Folder picker did not appear")
+    try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier,
+                "Source app is not frontmost; no path typed")
+    try key(5, to: source.processIdentifier, flags: [.maskCommand, .maskShift], system: true)
+    pumpRunLoop(0.5)
+    var field: AXUIElement?
+    try require(until(4) {
+        field = elementValue(sourceAX, kAXFocusedUIElementAttribute)
+        return field.map { [kAXTextFieldRole, kAXComboBoxRole].contains(value($0, kAXRoleAttribute) as? String ?? "") } == true
+    }, "Folder picker path field missing")
+    guard let field else { throw SmokeFailure(description: "Picker path field disappeared") }
+    if AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, folder.path as CFString) != .success {
+        try clickObserved(field)
+        try key(0, to: source.processIdentifier, flags: .maskCommand, system: true)
+        pumpRunLoop(0.2)
+        try typeText(folder.path)
+    }
+    try require(until(3) {
+        guard let path = value(field, kAXValueAttribute) as? String else { return false }
+        return URL(fileURLWithPath: path).resolvingSymlinksInPath() == folder.resolvingSymlinksInPath()
+    },
+                "Picker path differs from the temporary test directory")
+    try key(36, to: source.processIdentifier, system: true)
+    try require(until(4) { labeled(folder.lastPathComponent, in: sourceAX) != nil }, "Picker did not show test directory")
+    try press(labeled("연결", in: sourceAX), "confirm test directory")
+    try require(until(5) { labeled("연결", in: sourceAX) == nil }, "Folder picker did not close")
+}
+
 func runDragChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     try require(AXIsProcessTrusted(), "Accessibility permission is unavailable")
     try require(NSWorkspace.shared.frontmostApplication?.bundleIdentifier != "com.apple.loginwindow", "The Mac is locked")
@@ -243,35 +275,7 @@ func runDragChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     source.activate(options: [])
     pumpRunLoop(1)
     let sourceAX = AXUIElementCreateApplication(source.processIdentifier)
-    try showTestPanel(source, at: sourceURL, in: sourceAX)
-    try require(until(5) { identified("desktop.connect", in: sourceAX) != nil }, "Connect control missing")
-    try press(identified("desktop.connect", in: sourceAX), "connect test folder")
-    try require(until(5) { labeled("연결", in: sourceAX) != nil }, "Folder picker did not appear")
-    try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier,
-                "Source app is not frontmost; no path typed")
-    try key(5, to: source.processIdentifier, flags: [.maskCommand, .maskShift], system: true)
-    pumpRunLoop(0.5)
-    var field: AXUIElement?
-    try require(until(4) {
-        field = elementValue(sourceAX, kAXFocusedUIElementAttribute)
-        return field.map { [kAXTextFieldRole, kAXComboBoxRole].contains(value($0, kAXRoleAttribute) as? String ?? "") } == true
-    }, "Folder picker path field missing")
-    guard let field else { throw SmokeFailure(description: "Picker path field disappeared") }
-    if AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, folder.path as CFString) != .success {
-        try clickObserved(field)
-        try key(0, to: source.processIdentifier, flags: .maskCommand, system: true)
-        pumpRunLoop(0.2)
-        try typeText(folder.path)
-    }
-    try require(until(3) {
-        guard let path = value(field, kAXValueAttribute) as? String else { return false }
-        return URL(fileURLWithPath: path).resolvingSymlinksInPath() == folder.resolvingSymlinksInPath()
-    },
-                "Picker path differs from the temporary test directory")
-    try key(36, to: source.processIdentifier, system: true)
-    try require(until(4) { labeled(folder.lastPathComponent, in: sourceAX) != nil }, "Picker did not show test directory")
-    try press(labeled("연결", in: sourceAX), "confirm test directory")
-    try require(until(5) { labeled("연결", in: sourceAX) == nil }, "Folder picker did not close")
+    try connectTestFolder(folder, source: source, sourceURL: sourceURL, sourceAX: sourceAX)
 
     var count = 0
     var gestures = 0

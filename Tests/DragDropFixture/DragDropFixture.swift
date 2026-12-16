@@ -107,6 +107,8 @@ private final class DragDropDelegate: NSObject, NSApplicationDelegate {
         let window = NSWindow(contentRect: NSRect(x: 60, y: 180, width: 568, height: 510),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "Folder In Bar drag receiver"
+        // Keep the test-only target visible when the menu bar app becomes active.
+        window.level = .floating
         window.contentView = stack
         window.setAccessibilityIdentifier("fixture.drop.window")
         if let screen = NSScreen.screens.first {

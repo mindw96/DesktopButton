@@ -12,15 +12,23 @@
 		11B2E7A2495B104943E4AD13 /* DesktopAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51B3DFE00EBF48B8403907E9 /* DesktopAccess.swift */; };
 		15E31B9F6764C23914D41B96 /* DesktopLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E74C9F5E71BAB5A77217C71 /* DesktopLayoutTests.swift */; };
 		18F69DAE2A0E29B0AE18B05C /* OneButtonApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7FE0C887F0FF57F0222CEA2 /* OneButtonApp.swift */; };
+		1DF8F8F8CD913B88424BDD56 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = FE2409369956E0731D355EBE /* AppShortcuts.strings */; };
+		1FCCF026506D225C7D62C033 /* PhotoAttachmentsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1FBFDFB03E05A5DDFE4FDC5 /* PhotoAttachmentsTests.swift */; };
 		2082C1705890DABAB96BA8B2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 63842E1D00E6609C235902CE /* Assets.xcassets */; };
+		20A6905397F4F2CAC1BC4A71 /* FolderSearchBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 918457C6DE86A9710EA5D3FF /* FolderSearchBar.swift */; };
+		21D3CDFD0DB901AFAD1D89AC /* FolderSearchBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 918457C6DE86A9710EA5D3FF /* FolderSearchBar.swift */; };
 		22897CBE5B86E2CDC1552B83 /* LoginItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6C2F2B5F94CE4140052AD62 /* LoginItemController.swift */; };
 		278F96F0A16F30AF2933529D /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2E324918F2AF98C0C85E1810 /* Localizable.xcstrings */; };
 		285E54B5CAD2EC7F9CEACD1E /* DesktopLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3E094051639952B86E9D408 /* DesktopLayout.swift */; };
 		287BEC0552F022FE56768EAE /* DesktopMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49F752DC27265CA0BCE42156 /* DesktopMenuView.swift */; };
 		3434C45C9F618AD198FC99C6 /* DesktopMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49F752DC27265CA0BCE42156 /* DesktopMenuView.swift */; };
 		3AFFF553114B7C5BF399CD7B /* FullscreenFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2F02D73D08D8402916988BA /* FullscreenFixture.swift */; };
+		3C92CEBF49E7AF110495D454 /* FolderShortcutsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D70DD1C56D3F8B288758C41 /* FolderShortcutsTests.swift */; };
+		3EFD2ACF2E3C7C63A943DB32 /* MenuSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 252B18E5497505A5C4C0B063 /* MenuSession.swift */; };
 		3F29121CAD2B25CF45544AA4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 63842E1D00E6609C235902CE /* Assets.xcassets */; };
+		47F21C09900258207738BE53 /* AttachmentTray.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA299879F9AF8C86BAB65E2 /* AttachmentTray.swift */; };
 		4BCB8586D7EBD42B3271D171 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2E324918F2AF98C0C85E1810 /* Localizable.xcstrings */; };
+		50BE6630DF9683E2EBB550DE /* FolderShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CB7AC7C7F15F974284D031A /* FolderShortcuts.swift */; };
 		52236C9B14E13045331BE574 /* DesktopSortTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15BF78904C8921E7D2B44267 /* DesktopSortTests.swift */; };
 		52ED4AD940AC5F5155D213DD /* UpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B11E832FE1770C6DD4FB160 /* UpdateController.swift */; };
 		56F2DAA1AE4D2A803F105AA1 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6F76625EBDC304C426C56CC9 /* InfoPlist.strings */; };
@@ -29,6 +37,7 @@
 		5A18B459BB8C296EE4C0A758 /* DesktopStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6089FF6BB8754F94F5FAC92 /* DesktopStoreTests.swift */; };
 		5D1D2DD9110461A10C68F2A5 /* DockIconController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A947B2F7B0371F15FF753E0 /* DockIconController.swift */; };
 		614F5B474B1FC734D5914C14 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 03418316D30FE041FBB579DA /* PrivacyInfo.xcprivacy */; };
+		6546F8C3B16E8EA0A96324D6 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = FE2409369956E0731D355EBE /* AppShortcuts.strings */; };
 		669C0C3216E24EBB6B9B1D1A /* DesktopAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51B3DFE00EBF48B8403907E9 /* DesktopAccess.swift */; };
 		67FD50D827A1061DA92BCC06 /* DesktopMarquee.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72D356ABE5B71897CBF9457D /* DesktopMarquee.swift */; };
 		6832DCD2B7350623666A4519 /* DesktopStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07AEFDD2DA13D5602124C3E3 /* DesktopStore.swift */; };
@@ -36,20 +45,30 @@
 		7F8B48DC200F457FCDCB15A0 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = B5A8C8D814BC9DF170EE8637 /* Sparkle */; };
 		8451495A4409520263177AEE /* DesktopLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3E094051639952B86E9D408 /* DesktopLayout.swift */; };
 		850A50973CCE76C39EC6E074 /* DesktopIconSize.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04A94D69140CD23D0B7BD2C /* DesktopIconSize.swift */; };
+		9601C7F7EE2DE45DB23D22CC /* MenuSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 252B18E5497505A5C4C0B063 /* MenuSession.swift */; };
 		981AB82FBA8428AE56F0398E /* MigrationFileSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = E592396261AD81EC8513D3C9 /* MigrationFileSystem.swift */; };
 		988681EECEEC19CB28E701BD /* LoginItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6C2F2B5F94CE4140052AD62 /* LoginItemController.swift */; };
+		9A067F4273901FFC1EADC387 /* MenuSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D105834D11BE6356782DC20 /* MenuSessionTests.swift */; };
 		9A2CF0AE955D05460C306251 /* DesktopMarquee.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72D356ABE5B71897CBF9457D /* DesktopMarquee.swift */; };
 		9B99F14DD4B89CF48F003EEA /* DesktopStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07AEFDD2DA13D5602124C3E3 /* DesktopStore.swift */; };
+		9E11618F0646E42832178C13 /* PhotoAttachments.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CAA45E10D6B8EE036C741B /* PhotoAttachments.swift */; };
 		A4CA85B46790062A1C937C42 /* OneButtonApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7FE0C887F0FF57F0222CEA2 /* OneButtonApp.swift */; };
 		A71168F0BF660C7091790838 /* DesktopSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 412454AF031ABAE1FBC03051 /* DesktopSort.swift */; };
 		AA56DD83388843A88AA6F928 /* LocalizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC72811977167D99D119D211 /* LocalizationTests.swift */; };
 		ACFC37ACDD4A4B10EED9CC7A /* UpdateControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01C716A16E6FAF222E7F759C /* UpdateControllerTests.swift */; };
 		AE3E696C8A0F4B5CDEB0E709 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 4B200D4C818AD2AA16203F78 /* InfoPlist.strings */; };
+		AF3A03C16C1663E490910501 /* FileSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3467996F3CF4365187E4B8F4 /* FileSharing.swift */; };
 		B9DF0529123298E4647E3078 /* AppNameMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AA593FD2DC9AEA5279D0DB6 /* AppNameMigration.swift */; };
+		BAB97C81874CEB2D23FB1E6E /* FolderFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC92B1D9D4F18E2DCB1773C2 /* FolderFilter.swift */; };
+		BF376D056A89DC9D0FF731A3 /* FolderFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC92B1D9D4F18E2DCB1773C2 /* FolderFilter.swift */; };
 		C5126B55FFB663F2B13CB3CE /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 4B200D4C818AD2AA16203F78 /* InfoPlist.strings */; };
 		CA832DBD62E32F3210E04E51 /* PopoverSize.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF4275A51B5DA42A29AB280 /* PopoverSize.swift */; };
+		CC8A0AE2422E058BF45010E7 /* FileSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3467996F3CF4365187E4B8F4 /* FileSharing.swift */; };
+		CD20219190D18271F7C82899 /* PhotoAttachments.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CAA45E10D6B8EE036C741B /* PhotoAttachments.swift */; };
 		D2728BE145DE4D3B8BD42985 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 10F108D2079A1FED04A42992 /* Localizable.xcstrings */; };
 		D2EB8CA2F2216032D1FD0DAA /* PopoverSizeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE7AFA9055FC356E43C7B8B3 /* PopoverSizeTests.swift */; };
+		D6A9F401A691E42817A62BD7 /* FolderFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 817D9AD4D99B08054F5F9F1E /* FolderFilterTests.swift */; };
+		D93624DF604BCB1A80D1F96D /* FolderShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CB7AC7C7F15F974284D031A /* FolderShortcuts.swift */; };
 		DB6D45E30DC4B47A9E1C2948 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = E34ED6AAFD47F3FF945C3AB1 /* Sparkle */; };
 		DEF88B23A3319798E20922C0 /* DesktopItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E541D4C250D7360E431D7C /* DesktopItem.swift */; };
 		E0C8262C6EF8CB0CF439ABFC /* DesktopDragTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37E45CAE2B579A10AF74ABBF /* DesktopDragTests.swift */; };
@@ -59,6 +78,7 @@
 		F65D9F0AD07CE4E60984D4B2 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1638D234097E5BF0D2A751 /* main.swift */; };
 		F7CD01ED09C668BDE39F5010 /* FolderNameMigrationHelper.app in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = FF4858AA02A5B506671BEAFA /* FolderNameMigrationHelper.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		FC24CA3AA470C72446F382A8 /* DesktopItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E541D4C250D7360E431D7C /* DesktopItem.swift */; };
+		FF621ECE5BB4E3765BFC8A42 /* AttachmentTray.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA299879F9AF8C86BAB65E2 /* AttachmentTray.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -96,28 +116,37 @@
 		01C716A16E6FAF222E7F759C /* UpdateControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateControllerTests.swift; sourceTree = "<group>"; };
 		03418316D30FE041FBB579DA /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		07AEFDD2DA13D5602124C3E3 /* DesktopStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopStore.swift; sourceTree = "<group>"; };
+		0CB7AC7C7F15F974284D031A /* FolderShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderShortcuts.swift; sourceTree = "<group>"; };
 		10F108D2079A1FED04A42992 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		12FECE23393BFF6BBB44FFFD /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		1492115A361BABCC707B6574 /* FolderInBarDragDropFixture.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FolderInBarDragDropFixture.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		15BF78904C8921E7D2B44267 /* DesktopSortTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSortTests.swift; sourceTree = "<group>"; };
 		1A97F7F16E148CD190938E38 /* OneButtonFullscreenFixture.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OneButtonFullscreenFixture.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1D105834D11BE6356782DC20 /* MenuSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSessionTests.swift; sourceTree = "<group>"; };
+		1EA299879F9AF8C86BAB65E2 /* AttachmentTray.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentTray.swift; sourceTree = "<group>"; };
+		252B18E5497505A5C4C0B063 /* MenuSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSession.swift; sourceTree = "<group>"; };
 		28662440412577157ECFB707 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2E324918F2AF98C0C85E1810 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		2E74C9F5E71BAB5A77217C71 /* DesktopLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopLayoutTests.swift; sourceTree = "<group>"; };
+		3467996F3CF4365187E4B8F4 /* FileSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileSharing.swift; sourceTree = "<group>"; };
 		37E45CAE2B579A10AF74ABBF /* DesktopDragTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopDragTests.swift; sourceTree = "<group>"; };
 		389B8DADC2FB256DD12851A4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		3D70DD1C56D3F8B288758C41 /* FolderShortcutsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderShortcutsTests.swift; sourceTree = "<group>"; };
 		3F1D8BC4FF3525A3C658ACB7 /* OneButton.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OneButton.entitlements; sourceTree = "<group>"; };
 		412454AF031ABAE1FBC03051 /* DesktopSort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSort.swift; sourceTree = "<group>"; };
 		49F752DC27265CA0BCE42156 /* DesktopMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopMenuView.swift; sourceTree = "<group>"; };
 		4ED40F48093C779B59B1231D /* DragDropFixture.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DragDropFixture.entitlements; sourceTree = "<group>"; };
 		51B3DFE00EBF48B8403907E9 /* DesktopAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopAccess.swift; sourceTree = "<group>"; };
 		63842E1D00E6609C235902CE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6E70F90BD754D502A42AA4CB /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		6FF63755C35E570F37208359 /* OneButton.Debug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OneButton.Debug.entitlements; sourceTree = "<group>"; };
 		72D356ABE5B71897CBF9457D /* DesktopMarquee.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopMarquee.swift; sourceTree = "<group>"; };
 		737A92DA2A83497EF7134274 /* OneButtonTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OneButtonTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		763D2A5B9A3AB7E3AB6B4E86 /* Folder In Bar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Folder In Bar.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		7AA593FD2DC9AEA5279D0DB6 /* AppNameMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppNameMigration.swift; sourceTree = "<group>"; };
+		817D9AD4D99B08054F5F9F1E /* FolderFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderFilterTests.swift; sourceTree = "<group>"; };
 		8B11E832FE1770C6DD4FB160 /* UpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateController.swift; sourceTree = "<group>"; };
+		918457C6DE86A9710EA5D3FF /* FolderSearchBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderSearchBar.swift; sourceTree = "<group>"; };
 		9A947B2F7B0371F15FF753E0 /* DockIconController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockIconController.swift; sourceTree = "<group>"; };
 		9B1638D234097E5BF0D2A751 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		9C565AB01C3FBE58A1F0FC59 /* LoginItemControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemControllerTests.swift; sourceTree = "<group>"; };
@@ -127,9 +156,12 @@
 		AC72811977167D99D119D211 /* LocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationTests.swift; sourceTree = "<group>"; };
 		C04A94D69140CD23D0B7BD2C /* DesktopIconSize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopIconSize.swift; sourceTree = "<group>"; };
 		C1428E35BD04A346BC3B7612 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		C1FBFDFB03E05A5DDFE4FDC5 /* PhotoAttachmentsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAttachmentsTests.swift; sourceTree = "<group>"; };
 		C3E094051639952B86E9D408 /* DesktopLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopLayout.swift; sourceTree = "<group>"; };
 		C4A4976EB92F310BD85830DB /* Folder In Bar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Folder In Bar.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		C6089FF6BB8754F94F5FAC92 /* DesktopStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopStoreTests.swift; sourceTree = "<group>"; };
+		C7A76CAE4583099B7AEBDC05 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		CC92B1D9D4F18E2DCB1773C2 /* FolderFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderFilter.swift; sourceTree = "<group>"; };
 		CE7AFA9055FC356E43C7B8B3 /* PopoverSizeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverSizeTests.swift; sourceTree = "<group>"; };
 		DAF4275A51B5DA42A29AB280 /* PopoverSize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverSize.swift; sourceTree = "<group>"; };
 		E592396261AD81EC8513D3C9 /* MigrationFileSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MigrationFileSystem.swift; sourceTree = "<group>"; };
@@ -137,6 +169,7 @@
 		E6C2F2B5F94CE4140052AD62 /* LoginItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemController.swift; sourceTree = "<group>"; };
 		EC3C4227D3F047614EE64028 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		F2F02D73D08D8402916988BA /* FullscreenFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullscreenFixture.swift; sourceTree = "<group>"; };
+		F7CAA45E10D6B8EE036C741B /* PhotoAttachments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAttachments.swift; sourceTree = "<group>"; };
 		F7FE0C887F0FF57F0222CEA2 /* OneButtonApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneButtonApp.swift; sourceTree = "<group>"; };
 		F855D3254D7151716883A86A /* DragDropFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragDropFixture.swift; sourceTree = "<group>"; };
 		FF4858AA02A5B506671BEAFA /* FolderNameMigrationHelper.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FolderNameMigrationHelper.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -196,8 +229,12 @@
 				15BF78904C8921E7D2B44267 /* DesktopSortTests.swift */,
 				C6089FF6BB8754F94F5FAC92 /* DesktopStoreTests.swift */,
 				A0EDF9F05DE99706B9DA1FF1 /* DockIconControllerTests.swift */,
+				817D9AD4D99B08054F5F9F1E /* FolderFilterTests.swift */,
+				3D70DD1C56D3F8B288758C41 /* FolderShortcutsTests.swift */,
 				AC72811977167D99D119D211 /* LocalizationTests.swift */,
 				9C565AB01C3FBE58A1F0FC59 /* LoginItemControllerTests.swift */,
+				1D105834D11BE6356782DC20 /* MenuSessionTests.swift */,
+				C1FBFDFB03E05A5DDFE4FDC5 /* PhotoAttachmentsTests.swift */,
 				CE7AFA9055FC356E43C7B8B3 /* PopoverSizeTests.swift */,
 				01C716A16E6FAF222E7F759C /* UpdateControllerTests.swift */,
 			);
@@ -239,7 +276,10 @@
 				7AA593FD2DC9AEA5279D0DB6 /* AppNameMigration.swift */,
 				51B3DFE00EBF48B8403907E9 /* DesktopAccess.swift */,
 				9A947B2F7B0371F15FF753E0 /* DockIconController.swift */,
+				0CB7AC7C7F15F974284D031A /* FolderShortcuts.swift */,
 				E6C2F2B5F94CE4140052AD62 /* LoginItemController.swift */,
+				252B18E5497505A5C4C0B063 /* MenuSession.swift */,
+				F7CAA45E10D6B8EE036C741B /* PhotoAttachments.swift */,
 				8B11E832FE1770C6DD4FB160 /* UpdateController.swift */,
 			);
 			path = Services;
@@ -260,6 +300,7 @@
 			isa = PBXGroup;
 			children = (
 				2E324918F2AF98C0C85E1810 /* Localizable.xcstrings */,
+				FE2409369956E0731D355EBE /* AppShortcuts.strings */,
 				4B200D4C818AD2AA16203F78 /* InfoPlist.strings */,
 			);
 			path = Resources;
@@ -290,8 +331,11 @@
 		A76381A4A7EF729313D0EBBA /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				1EA299879F9AF8C86BAB65E2 /* AttachmentTray.swift */,
 				72D356ABE5B71897CBF9457D /* DesktopMarquee.swift */,
 				49F752DC27265CA0BCE42156 /* DesktopMenuView.swift */,
+				3467996F3CF4365187E4B8F4 /* FileSharing.swift */,
+				918457C6DE86A9710EA5D3FF /* FolderSearchBar.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -328,6 +372,7 @@
 				E5E541D4C250D7360E431D7C /* DesktopItem.swift */,
 				C3E094051639952B86E9D408 /* DesktopLayout.swift */,
 				412454AF031ABAE1FBC03051 /* DesktopSort.swift */,
+				CC92B1D9D4F18E2DCB1773C2 /* FolderFilter.swift */,
 				DAF4275A51B5DA42A29AB280 /* PopoverSize.swift */,
 			);
 			path = Models;
@@ -455,7 +500,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					01EA0D55340FF55713B43386 = {
 						ProvisioningStyle = Manual;
@@ -511,6 +556,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6546F8C3B16E8EA0A96324D6 /* AppShortcuts.strings in Resources */,
 				3F29121CAD2B25CF45544AA4 /* Assets.xcassets in Resources */,
 				AE3E696C8A0F4B5CDEB0E709 /* InfoPlist.strings in Resources */,
 				278F96F0A16F30AF2933529D /* Localizable.xcstrings in Resources */,
@@ -531,6 +577,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1DF8F8F8CD913B88424BDD56 /* AppShortcuts.strings in Resources */,
 				2082C1705890DABAB96BA8B2 /* Assets.xcassets in Resources */,
 				C5126B55FFB663F2B13CB3CE /* InfoPlist.strings in Resources */,
 				4BCB8586D7EBD42B3271D171 /* Localizable.xcstrings in Resources */,
@@ -544,6 +591,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FF621ECE5BB4E3765BFC8A42 /* AttachmentTray.swift in Sources */,
 				11B2E7A2495B104943E4AD13 /* DesktopAccess.swift in Sources */,
 				850A50973CCE76C39EC6E074 /* DesktopIconSize.swift in Sources */,
 				DEF88B23A3319798E20922C0 /* DesktopItem.swift in Sources */,
@@ -553,8 +601,14 @@
 				A71168F0BF660C7091790838 /* DesktopSort.swift in Sources */,
 				9B99F14DD4B89CF48F003EEA /* DesktopStore.swift in Sources */,
 				5D1D2DD9110461A10C68F2A5 /* DockIconController.swift in Sources */,
+				CC8A0AE2422E058BF45010E7 /* FileSharing.swift in Sources */,
+				BAB97C81874CEB2D23FB1E6E /* FolderFilter.swift in Sources */,
+				20A6905397F4F2CAC1BC4A71 /* FolderSearchBar.swift in Sources */,
+				D93624DF604BCB1A80D1F96D /* FolderShortcuts.swift in Sources */,
 				988681EECEEC19CB28E701BD /* LoginItemController.swift in Sources */,
+				3EFD2ACF2E3C7C63A943DB32 /* MenuSession.swift in Sources */,
 				18F69DAE2A0E29B0AE18B05C /* OneButtonApp.swift in Sources */,
+				CD20219190D18271F7C82899 /* PhotoAttachments.swift in Sources */,
 				0FD55532E6D553E5994BA736 /* PopoverSize.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -564,6 +618,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B9DF0529123298E4647E3078 /* AppNameMigration.swift in Sources */,
+				47F21C09900258207738BE53 /* AttachmentTray.swift in Sources */,
 				669C0C3216E24EBB6B9B1D1A /* DesktopAccess.swift in Sources */,
 				59CF002C8A55F527F75AAE3E /* DesktopIconSize.swift in Sources */,
 				FC24CA3AA470C72446F382A8 /* DesktopItem.swift in Sources */,
@@ -573,8 +628,14 @@
 				58F8DF581EC9DE8E89175D46 /* DesktopSort.swift in Sources */,
 				6832DCD2B7350623666A4519 /* DesktopStore.swift in Sources */,
 				E5B08255502BEF8BD3DFD97C /* DockIconController.swift in Sources */,
+				AF3A03C16C1663E490910501 /* FileSharing.swift in Sources */,
+				BF376D056A89DC9D0FF731A3 /* FolderFilter.swift in Sources */,
+				21D3CDFD0DB901AFAD1D89AC /* FolderSearchBar.swift in Sources */,
+				50BE6630DF9683E2EBB550DE /* FolderShortcuts.swift in Sources */,
 				22897CBE5B86E2CDC1552B83 /* LoginItemController.swift in Sources */,
+				9601C7F7EE2DE45DB23D22CC /* MenuSession.swift in Sources */,
 				A4CA85B46790062A1C937C42 /* OneButtonApp.swift in Sources */,
+				9E11618F0646E42832178C13 /* PhotoAttachments.swift in Sources */,
 				CA832DBD62E32F3210E04E51 /* PopoverSize.swift in Sources */,
 				52ED4AD940AC5F5155D213DD /* UpdateController.swift in Sources */,
 			);
@@ -598,8 +659,12 @@
 				52236C9B14E13045331BE574 /* DesktopSortTests.swift in Sources */,
 				5A18B459BB8C296EE4C0A758 /* DesktopStoreTests.swift in Sources */,
 				6BA141B7AE60C6381347FF72 /* DockIconControllerTests.swift in Sources */,
+				D6A9F401A691E42817A62BD7 /* FolderFilterTests.swift in Sources */,
+				3C92CEBF49E7AF110495D454 /* FolderShortcutsTests.swift in Sources */,
 				AA56DD83388843A88AA6F928 /* LocalizationTests.swift in Sources */,
 				1173578672FFB1E63F2F54C7 /* LoginItemControllerTests.swift in Sources */,
+				9A067F4273901FFC1EADC387 /* MenuSessionTests.swift in Sources */,
+				1FCCF026506D225C7D62C033 /* PhotoAttachmentsTests.swift in Sources */,
 				D2EB8CA2F2216032D1FD0DAA /* PopoverSizeTests.swift in Sources */,
 				ACFC37ACDD4A4B10EED9CC7A /* UpdateControllerTests.swift in Sources */,
 			);
@@ -654,6 +719,15 @@
 				28662440412577157ECFB707 /* ko */,
 			);
 			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		FE2409369956E0731D355EBE /* AppShortcuts.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C7A76CAE4583099B7AEBDC05 /* en */,
+				6E70F90BD754D502A42AA4CB /* ko */,
+			);
+			name = AppShortcuts.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
@@ -765,7 +839,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = FolderNameMigrationHelper/Info.plist;
@@ -773,7 +847,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.onebutton.desktop.name-migration";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -838,7 +912,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = OneButton/OneButton.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OneButton/Info.plist;
@@ -846,7 +920,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.onebutton.desktop;
 				PRODUCT_MODULE_NAME = OneButton;
 				PRODUCT_NAME = "Folder In Bar";
@@ -925,7 +999,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/AppStore/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)";
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = 4J7HGK26PF;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -934,7 +1008,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.onebutton.desktop;
 				PRODUCT_MODULE_NAME = OneButton;
 				PRODUCT_NAME = "Folder In Bar";
@@ -966,7 +1040,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = FolderNameMigrationHelper/Info.plist;
@@ -974,7 +1048,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.onebutton.desktop.name-migration";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -988,7 +1062,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = OneButton/OneButton.Debug.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OneButton/Info.plist;
@@ -996,7 +1070,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.onebutton.desktop;
 				PRODUCT_MODULE_NAME = OneButton;
 				PRODUCT_NAME = "Folder In Bar";
@@ -1014,7 +1088,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CONFIGURATION_BUILD_DIR = "$(BUILD_DIR)/AppStore/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)";
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = 4J7HGK26PF;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1023,7 +1097,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.onebutton.desktop;
 				PRODUCT_MODULE_NAME = OneButton;
 				PRODUCT_NAME = "Folder In Bar";

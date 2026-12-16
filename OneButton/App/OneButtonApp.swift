@@ -15,6 +15,7 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
     private var store: DesktopStore!
+    private var session: MenuSession!
     #if !APP_STORE
     private var updateController: UpdateController!
     private var updateReminderObservation: AnyCancellable?
@@ -41,6 +42,9 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
         }
         #endif
         store = DesktopStore(defaults: defaults)
+        session = MenuSession(store: store)
+        session.picker.willPresent = { [weak self] in self?.popover.performClose(nil) }
+        session.picker.didDismiss = { [weak self] in self?.showPopover() }
         popoverSize = PopoverSize(defaults: defaults)
         loginItemController = LoginItemController(allowsChanges: allowsSystemServices)
         dockIconController = DockIconController(defaults: defaults)
@@ -55,7 +59,7 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
         popover.delegate = self
         #if APP_STORE
         let menu = DesktopMenuView(
-            store: store,
+            store: store, session: session,
             loginItemController: loginItemController,
             dockIconController: dockIconController,
             popoverSize: popoverSize,
@@ -65,7 +69,7 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
         }
         #else
         let menu = DesktopMenuView(
-            store: store,
+            store: store, session: session,
             updateController: updateController,
             loginItemController: loginItemController,
             dockIconController: dockIconController,
@@ -91,6 +95,17 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
             button.action = #selector(togglePopover)
         }
         statusItem = item
+        FolderShortcutRouter.shared.install { [weak self] filter in
+            guard let self else { return }
+            self.session.prepareShortcut(filter)
+            NSApp.activate(ignoringOtherApps: true)
+            if self.popover.isShown {
+                self.session.apply(filter, refresh: true)
+                self.popover.contentViewController?.view.window?.makeKey()
+            } else {
+                self.showPopover()
+            }
+        }
         #if !APP_STORE
         updateReminderObservation = updateController.$availableUpdateVersion.sink { [weak item] version in
             guard let button = item?.button else { return }
@@ -118,7 +133,7 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
     }
 
     private func showPopover() {
-        guard !popover.isShown, let button = statusItem?.button else { return }
+        guard let button = statusItem?.button, !session.picker.bringForward(), !popover.isShown else { return }
         fitPopover(to: button.window?.screen)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
@@ -164,11 +179,18 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
             window.collectionBehavior.formUnion([.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary])
             window.makeKey()
         }
-        Task { await store.refresh() }
+        session.apply(session.filter, refresh: true)
+        NotificationCenter.default.addObserver(self, selector: #selector(dayChanged),
+                                               name: .NSCalendarDayChanged, object: nil)
+    }
+
+    @objc private func dayChanged() {
+        if session.filter.modifiedToday { session.apply(session.filter, refresh: true) }
     }
 
     func popoverDidClose(_ notification: Notification) {
         NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeScreenNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: .NSCalendarDayChanged, object: nil)
         stopOutsideClickMonitor()
     }
 
@@ -183,6 +205,7 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
 
     func applicationWillTerminate(_ notification: Notification) {
         stopOutsideClickMonitor()
+        session?.photos.clear()
         if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
     }
 }

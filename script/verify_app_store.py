@@ -61,7 +61,7 @@ assert privacy["NSPrivacyAccessedAPITypes"] == [{
     "NSPrivacyAccessedAPITypeReasons": ["CA92.1"],
 }, {
     "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
-    "NSPrivacyAccessedAPITypeReasons": ["3B52.1"],
+    "NSPrivacyAccessedAPITypeReasons": ["3B52.1", "C617.1"],
 }]
 if args.release:
     architectures = subprocess.check_output(["lipo", "-archs", str(binary)], text=True).split()

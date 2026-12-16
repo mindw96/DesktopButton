@@ -26,8 +26,10 @@ struct DesktopItem: Identifiable, Equatable, Sendable {
             && url.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL
     }
 
-    static func contents(of folder: URL, for sort: DesktopSort = .name) throws -> [DesktopItem] {
+    static func contents(of folder: URL, for sort: DesktopSort = .name,
+                         includeModifiedDate: Bool = false) throws -> [DesktopItem] {
         var keys: Set<URLResourceKey> = [.localizedNameKey, .isDirectoryKey, .isPackageKey]
+        if includeModifiedDate { keys.insert(.contentModificationDateKey) }
         switch sort {
         case .name, .application, .lastUsed: break
         case .size: keys.formUnion([.isRegularFileKey, .fileSizeKey])
