@@ -1,6 +1,6 @@
-# Mac App Store 1.2.1 (16) 업데이트 준비
+# Mac App Store 1.2.1 (16) 빌드 업로드
 
-macOS 13 이상 · 1.2.0 (15) 심사 접수와 별개인 로컬 후보입니다.
+macOS 13 이상 · 2026년 12월 18일 01:46 KST에 App Store Connect로 업로드했습니다. [빌드 검증 기록](../../VALIDATION.md)
 
 ### 한국어 업데이트 설명
 

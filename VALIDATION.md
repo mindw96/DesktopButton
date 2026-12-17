@@ -2,7 +2,7 @@
 
 ## 1.2.1 (16) 조작과 접근성 개선 (2026-12-18)
 
-macOS 27.3 (26C62), Xcode 27.3 (27C47), Apple Silicon에서 로컬 후보를 검사했습니다. 1.2.0 (15)의 심사 접수 기록은 유지했습니다. 이번 빌드는 App Store Connect에 업로드하지 않았습니다.
+macOS 27.3 (26C62), Xcode 27.3 (27C47), Apple Silicon에서 검사했습니다. 2026년 12월 18일 01:46:45 KST에 Xcode에서 App Store Connect 업로드 성공과 Apple의 패키지 처리 시작을 확인했습니다. 이 시점의 마지막 심사 접수 기록은 1.2.0 (15)입니다.
 
 ### 회귀 검사
 
@@ -20,6 +20,7 @@ macOS 27.3 (26C62), Xcode 27.3 (27C47), Apple Silicon에서 로컬 후보를 검
 - 실행용 개발 서명 앱은 `build/Preview-1.2.1-build16/Folder In Bar.app`입니다. 기존 1.2.0 실행본과 설치된 앱은 그대로 두었습니다.
 - 제출용 아카이브는 `build/AppStore/FolderInBar-1.2.1-16.xcarchive`, 로컬 내보내기 결과는 `build/AppStore/export-16/Folder In Bar.pkg`입니다. PKG 서명과 패키지 내부 앱의 Apple Distribution 서명, 배포 프로필, arm64·x86_64, 최소 macOS 13.0, 샌드박스 권한 및 개인정보 매니페스트 검증을 통과했습니다. 두 언어의 일반 문자열 129개 키가 일치하며 항목 수 복수 규칙은 따로 포함됩니다.
 - PKG SHA-256은 `b54ff451bf08150700e74158607ce6692d1641fa2a2a1504ed94bf36313b2196`입니다. 체크섬 파일은 같은 폴더의 `SHA256SUMS`입니다.
+- 제출용 아카이브의 소스 커밋은 `85d83c5bf719f7005842af088b922f140cf3cdd9`입니다. 업로드 전에 빌드 당시의 파일 48개와 SHA-256이 모두 일치했고, 아카이브와 로컬 PKG 내부의 arm64 및 x86_64 실행 파일 UUID를 대조했습니다. Xcode 전송 기록은 `.test-artifacts/submit-16/upload.log`에 있습니다.
 - 로컬 검사 결과는 `.test-artifacts/build16/` 아래의 `Bounds.json`, `bounds-*.log` 및 팝업 캡처에 있습니다. Intel Mac과 macOS 13 실기, 물리 모니터 간 이동, VoiceOver 음성 안내 및 외부 공유 서비스 전송은 이번 검사에 포함하지 않았습니다.
 
 ## 1.2.0 (15) 검색·공유·사진 모음·단축어 (2026-12-16)
