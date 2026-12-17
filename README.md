@@ -1,6 +1,6 @@
 # 폴더인바 (Folder In Bar)
 
-**다음 Mac App Store 업데이트는 1.2.1 (16)입니다.** 1.2.0 (15)은 2026년 12월 16일 심사에 접수했습니다. 직접 배포판 개발 버전은 0.5.0 (7)입니다. [버전별 변경 사항](docs/app-store/next-update.md) · [1.2.0 (15) 심사 접수 기록](docs/app-store/submission-status.json)
+**Mac App Store 1.2.1 (16)을 2026년 12월 18일 심사에 제출했습니다.** 이전 버전 1.2.0 (15)은 승인됐습니다. 직접 배포판 개발 버전은 0.5.0 (7)입니다. [버전별 변경 사항](docs/app-store/next-update.md) · [1.2.1 (16) 심사 접수 기록](docs/app-store/submission-status.json)
 
 ![Folder In Bar 앱 아이콘](docs/branding/icon-preview.png)
 

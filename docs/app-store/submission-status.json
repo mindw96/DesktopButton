@@ -1,14 +1,14 @@
 {
   "appStoreConnectAppID": "6833273093",
   "bundleID": "com.onebutton.desktop",
-  "submissionID": "d1d38939-8288-4b4e-a201-ae920d1211b5",
-  "reviewURL": "https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/d1d38939-8288-4b4e-a201-ae920d1211b5",
-  "version": "1.2.0",
-  "build": "15",
-  "uploadedAt": "2026-12-16T23:25:22+09:00",
-  "submittedAt": "2026-12-16T23:31+09:00",
-  "verifiedAt": "2026-12-16T23:31+09:00",
-  "recordedAt": "2026-12-16T23:32:43+09:00",
+  "submissionID": "a4312e8b-0101-470c-9532-be3132ee8966",
+  "reviewURL": "https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a4312e8b-0101-470c-9532-be3132ee8966",
+  "version": "1.2.1",
+  "build": "16",
+  "uploadedAt": "2026-12-18T01:46:45+09:00",
+  "submittedAt": "2026-12-18T02:00+09:00",
+  "verifiedAt": "2026-12-18T02:01+09:00",
+  "recordedAt": "2026-12-18T02:01:48+09:00",
   "reviewStatus": "WAITING_FOR_REVIEW",
   "observedStatus": "심사 대기 중",
   "uploadSucceeded": true,
@@ -16,7 +16,7 @@
   "publiclyAvailable": false,
   "releaseType": "AFTER_APPROVAL",
   "phasedRelease": false,
-  "uploadedBuildID": "8007296e-8f3f-42bf-bd22-b6f09a9f379b",
+  "uploadedBuildID": "b8cbac44-8697-464a-b755-c39ff466befc",
   "screenshotsByLocale": {
     "ko": 2,
     "en-US": 1
@@ -25,9 +25,9 @@
     "ko",
     "en-US"
   ],
-  "previousApprovedVersion": "1.1.0 (13)",
-  "previousReceipt": "submission-13.json",
-  "localDistributionPackageSHA256": "58d235ff98c3f971fd9739fa2b395cb45a77ae928144177e98d58f2f49e52f36",
-  "localSourcesZipSHA256": "5bab293b1e99cbababe2795e8b79fb426ff5bc10d6b9a04512e05bba29d55e55",
-  "sourceCommit": "d9fc0ed9e5f41a2d51fb4c9db9cb41dbf5c74d4d"
+  "previousApprovedVersion": "1.2.0 (15)",
+  "previousReceipt": "submission-15.json",
+  "localDistributionPackageSHA256": "b54ff451bf08150700e74158607ce6692d1641fa2a2a1504ed94bf36313b2196",
+  "localSourcesZipSHA256": "9b6165b2b7f5d4f04e29661dc766f76ecc70a2e287c8f7952dcaefec4bfd5122",
+  "sourceCommit": "85d83c5bf719f7005842af088b922f140cf3cdd9"
 }

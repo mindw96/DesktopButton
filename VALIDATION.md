@@ -2,7 +2,9 @@
 
 ## 1.2.1 (16) 조작과 접근성 개선 (2026-12-18)
 
-macOS 27.3 (26C62), Xcode 27.3 (27C47), Apple Silicon에서 검사했습니다. 2026년 12월 18일 01:46:45 KST에 Xcode에서 App Store Connect 업로드 성공과 Apple의 패키지 처리 시작을 확인했습니다. 이 시점의 마지막 심사 접수 기록은 1.2.0 (15)입니다.
+macOS 27.3 (26C62), Xcode 27.3 (27C47), Apple Silicon에서 검사했습니다. 2026년 12월 18일 01:46:45 KST에 Xcode에서 App Store Connect 업로드 성공과 Apple의 패키지 처리 시작을 확인했습니다. 02:00 KST에 macOS 1.2.1 (16) 한 건을 제출했습니다. [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a4312e8b-0101-470c-9532-be3132ee8966)에서 **심사 대기 중**을 확인했습니다. [접수 기록](docs/app-store/submission-status.json)
+
+한국어와 영어(미국) 업데이트 설명과 빌드 16 심사 메모를 저장했습니다. 기존 스크린샷은 한국어 2장과 영어 1장입니다. 승인 후 모든 사용자에게 자동으로 출시하고 기존 평가를 유지하도록 설정되어 있습니다.
 
 ### 회귀 검사
 
@@ -47,8 +49,8 @@ macOS 27.3 (26C62), Xcode 27.3 (27C47), Apple Silicon에서 검사했습니다. 
 ### Mac App Store 제출 (2026-12-16 KST)
 
 - 별도 Store 아카이브로 내보낸 `build/AppStore/export-15/Folder In Bar.pkg`의 설치 서명, 추출한 앱의 배포 프로필·서명·샌드박스·번들 ID·두 CPU 아키텍처와 개인정보 보호 매니페스트를 검사했습니다. 로컬 PKG의 SHA-256은 `58d235ff98c3f971fd9739fa2b395cb45a77ae928144177e98d58f2f49e52f36`입니다.
-- 같은 아카이브의 업로드가 23:25에 완료됐습니다. 처리 완료 후 빌드 15를 선택하고 한국어 및 영어 업데이트 내용과 심사 메모를 저장했습니다. 23:31에 [심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/d1d38939-8288-4b4e-a201-ae920d1211b5)에서 macOS 1.2.0 (15) 한 건이 심사 대기 중임을 확인했습니다. 승인과 공개는 아직 확인되지 않았습니다.
-- [제출 기록](docs/app-store/submission-status.json)과 함께 로컬 `.test-artifacts/submit-15/`에 업로드 로그, 패키지 검증 요약 및 소스 스냅샷을 보관했습니다.
+- 같은 아카이브의 업로드가 23:25에 완료됐습니다. 처리 완료 후 빌드 15를 선택하고 한국어 및 영어 업데이트 내용과 심사 메모를 저장했습니다. 23:31에 [심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/d1d38939-8288-4b4e-a201-ae920d1211b5)에서 macOS 1.2.0 (15) 한 건이 심사 대기 중임을 확인했습니다. 12월 18일에 1.2.0 심사 승인과 배포 준비됨 상태를 확인했습니다.
+- [제출 기록](docs/app-store/submission-15.json)과 함께 로컬 `.test-artifacts/submit-15/`에 업로드 로그, 패키지 검증 요약 및 소스 스냅샷을 보관했습니다.
 
 ## 1.1.1 (14) 파일 식별·대량 드래그·화면 크기 복원 (2026-11-18)
 

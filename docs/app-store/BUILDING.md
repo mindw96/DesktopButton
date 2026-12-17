@@ -1,11 +1,11 @@
 # Mac App Store 빌드와 제출
 
-Mac App Store판은 **`FolderInBarAppStore` scheme**으로 빌드합니다. App Store Connect 앱 ID는 **6833273093**입니다. 2026년 12월 16일에 **1.2.0 (15)**을 심사에 접수했습니다. 아래 명령은 다음 업데이트 **1.2.1 (16)**을 기준으로 합니다.
+Mac App Store판은 **`FolderInBarAppStore` scheme**으로 빌드합니다. App Store Connect 앱 ID는 **6833273093**입니다. 아래 명령은 2026년 12월 18일에 [심사에 접수한 1.2.1 (16)](submission-status.json)을 기준으로 합니다.
 
 | 구분 | Mac App Store | GitHub 직접 배포 |
 | --- | --- | --- |
 | Scheme | `FolderInBarAppStore` | `OneButton` |
-| 기존 제출·공개 버전 | 1.2.0 (15) | 0.4.0 (6), 공개됨 |
+| 기존 제출·공개 버전 | 1.2.1 (16) 제출, 1.2.0 (15) 승인 | 0.4.0 (6), 공개됨 |
 | 파일 드래그 | 복수 파일 지원 | 공개 0.4.0에는 미포함, 현재 소스에는 포함 |
 | 업데이트 | App Store | Sparkle |
 | 서명·패키지 | Store 배포 서명·프로필, 서명된 PKG | Developer ID, 공증·staple, ZIP·DMG |

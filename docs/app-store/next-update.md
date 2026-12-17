@@ -1,6 +1,6 @@
-# Mac App Store 1.2.1 (16) 빌드 업로드
+# Mac App Store 1.2.1 (16) 심사 제출
 
-macOS 13 이상 · 2026년 12월 18일 01:46 KST에 App Store Connect로 업로드했습니다. [빌드 검증 기록](../../VALIDATION.md)
+macOS 13 이상 · 2026년 12월 18일 01:46 KST에 업로드하고 02:00 KST에 심사를 신청했습니다. [접수 기록](submission-status.json) · [빌드 검증 기록](../../VALIDATION.md)
 
 ### 한국어 업데이트 설명
 
@@ -18,7 +18,7 @@ macOS 13 이상 · 2026년 12월 18일 01:46 KST에 App Store Connect로 업로�
 
 # Mac App Store 1.2.0 (15) 심사 제출
 
-2026년 12월 16일 23:31 KST에 심사를 신청했습니다. [접수 기록](submission-status.json)
+2026년 12월 16일 23:31 KST에 심사를 신청했습니다. [접수 기록](submission-15.json)
 
 macOS 13 이상 · 직접 배포판 0.5.0 (7)과 공통 기능 · [기능 설계 및 사전 검사](../OS-27.3.md)
 
