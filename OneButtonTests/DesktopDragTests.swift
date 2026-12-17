@@ -141,6 +141,37 @@ final class DesktopDragTests: XCTestCase {
         XCTAssertEqual(original.ids, [a, c])
     }
 
+    func testPressProvidesImmediateFeedbackButCommitsOnlyInsideAnEnabledRow() throws {
+        let frame = NSRect(x: 0, y: 0, width: 100, height: 40)
+        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: true)
+        let row = FilePointerSurface.PointerView(frame: frame)
+        window.contentView?.addSubview(row)
+        var clicks = 0
+        row.actions = FilePointerSurface(clicked: { _, _ in clicks += 1 }, dragURLs: { _ in [] },
+                                         showContext: {}, requestTrash: {}, canTrash: false)
+        func event(_ type: NSEvent.EventType, x: CGFloat = 12) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 10),
+                                            modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                            context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        row.needsDisplay = false
+        row.mouseDown(with: try event(.leftMouseDown))
+        XCTAssertTrue(row.needsDisplay)
+        XCTAssertEqual(clicks, 0)
+        row.mouseUp(with: try event(.leftMouseUp, x: -1))
+        XCTAssertEqual(clicks, 0)
+        row.mouseDown(with: try event(.leftMouseDown))
+        row.mouseUp(with: try event(.leftMouseUp))
+        XCTAssertEqual(clicks, 1)
+        XCTAssertNil(row.menu(for: try event(.rightMouseDown)))
+        row.mouseDown(with: try event(.leftMouseDown))
+        let actions = row.actions
+        row.actions = nil
+        row.actions = actions
+        row.mouseUp(with: try event(.leftMouseUp))
+        XCTAssertEqual(clicks, 1)
+    }
+
     func testRemovedRowDiscardsPendingClickAndContextMenuAction() throws {
         let frame = NSRect(x: 0, y: 0, width: 100, height: 40)
         let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: true)

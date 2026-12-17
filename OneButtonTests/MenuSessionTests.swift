@@ -1,10 +1,50 @@
 import AppKit
 import PhotosUI
+import SwiftUI
 import XCTest
 @testable import OneButton
 
 @MainActor
 final class MenuSessionTests: XCTestCase {
+    func testCompactPanelKeepsShareInsideBoundsAcrossSystemAppearances() async throws {
+        let (store, session, image) = try await fixture()
+        try await session.photos.addFixture(image)
+        defer { session.photos.clear() }
+        session.searchVisible = true
+        let suite = "compact-menu-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let size = PopoverSize(defaults: defaults)
+        size.resize(to: PopoverSize.minimumSize)
+        let menu = DesktopMenuView(store: store, session: session,
+                                   updateController: UpdateController(isEnabled: false),
+                                   loginItemController: LoginItemController(allowsChanges: false),
+                                   dockIconController: DockIconController(defaults: defaults, applyPolicy: { _ in true }),
+                                   popoverSize: size, defaults: defaults, dismiss: {})
+        let host = NSHostingView(rootView: menu)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size.size),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        func shareButton(in view: NSView) -> SystemShareButton.ShareButton? {
+            if let button = view as? SystemShareButton.ShareButton { return button }
+            for child in view.subviews {
+                if let button = shareButton(in: child) { return button }
+            }
+            return nil
+        }
+        for appearance in [NSAppearance.Name.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua] {
+            window.appearance = try XCTUnwrap(NSAppearance(named: appearance))
+            host.layoutSubtreeIfNeeded()
+            let share = try XCTUnwrap(shareButton(in: host))
+            let frame = host.convert(share.bounds, from: share)
+            XCTAssertEqual(host.bounds.size, PopoverSize.minimumSize)
+            XCTAssertFalse(frame.isEmpty)
+            XCTAssertTrue(host.bounds.contains(frame), "\(appearance) clips Share: \(frame)")
+            XCTAssertTrue(share.isEnabled)
+            XCTAssertEqual(share.toolTip, String(localized: "Share 1 Attachment…"))
+        }
+    }
+
     func testPickerRequestsOnlyOrderedImagesWithCurrentEncoding() {
         for category: PhotoCategory in [.images, .screenshots, .landscape, .portrait] {
             let config = category.configuration

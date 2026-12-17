@@ -14,6 +14,7 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         let second = folder.appendingPathComponent("Sample 2.txt")
         let original = Data("Folder In Bar localization fixture.\n".utf8)
         let process = try launchDragApp(sourceURL, arguments: ["--ui-testing", "--reset-test-state",
+            "-AppleInterfaceStyle", language == "en" ? "Light" : "Dark",
             "-AppleLanguages", "(\(language))", "-AppleLocale", language == "en" ? "en_US" : "ko_KR"])
         defer {
             if openTestDocumentExists(document) { try? closeDragFixtureDocument(document) }
@@ -36,7 +37,6 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         try expect("Grid View", "아이콘 보기")
         try expect("Refresh", "새로고침")
         try expect("Settings", "설정")
-        try expect("Quit", "종료")
         try expect("Add from Photos", "사진에서 추가")
         screenshot(process.processIdentifier, to: artifacts.appendingPathComponent("localization-\(language)-onboarding.png"))
         print("PASS \(language): onboarding and toolbar labels")
@@ -59,6 +59,7 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         pumpRunLoop(0.3)
         try showTestPanel(process, at: sourceURL, in: app)
         try press(identified("desktop.settings", in: app), "localized settings")
+        try expect("Quit", "종료")
         try expect("Show Icon in Dock", "Dock에 아이콘 표시")
         try expect("Launch at Login", "로그인 시 자동 실행")
         try expect("Privacy Policy", "개인정보 처리방침")
@@ -91,6 +92,7 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         try require(AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, folder.path as CFString) == .success,
                     "Could not set test directory in folder picker")
         try require(until(3) { value(field, kAXValueAttribute) as? String == folder.path }, "Unexpected picker path")
+        pumpRunLoop(0.6)
         try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == process.processIdentifier,
                     "Picker lost focus before confirmation")
         try key(36, to: process.processIdentifier, system: true)
@@ -100,7 +102,7 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         try showTestPanel(process, at: sourceURL, in: app)
         try expect("0 items", "0개 항목")
         try verifyFolderName(folder.lastPathComponent, in: app)
-        try expect("Reconnect Folder…", "폴더 다시 연결…")
+        try expect("Change Folder…", "폴더 변경…")
         try expect("Search", "검색")
         try press(identified("desktop.search", in: app), "localized search")
         for pair in [("All", "전체"), ("Images", "이미지"), ("Folders", "폴더"), ("Today", "오늘"), ("Done", "완료")] {
@@ -115,6 +117,10 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
             try expect(count == 1 ? "1 item" : "2 items", "\(count)개 항목")
             try expect(file.lastPathComponent, file.lastPathComponent)
         }
+        guard let hoverTarget = identified("desktop.item.\(second.lastPathComponent)", in: app) else {
+            throw SmokeFailure(description: "Missing hover target")
+        }
+        try hoverObserved(hoverTarget)
         screenshot(process.processIdentifier, to: artifacts.appendingPathComponent("localization-\(language)-files.png"))
         print("PASS \(language): folder picker, raw filenames, zero/one/multiple counts")
 

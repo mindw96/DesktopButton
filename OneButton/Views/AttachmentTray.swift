@@ -26,6 +26,8 @@ struct PhotoSourceMenu: View {
 }
 
 struct AttachmentTray: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
     @ObservedObject var photos: PhotoAttachments
     let files: [DesktopItem]
     let canExport: Bool
@@ -33,8 +35,52 @@ struct AttachmentTray: View {
     let clear: () -> Void
     let dragURLs: () -> [URL]
 
+    private var dragHelp: String {
+        String(localized: "Drag all attachments to another app, or use Share.")
+    }
+
+    @ViewBuilder private var dragSurface: some View {
+        if canExport {
+            FilePointerSurface(clicked: { _, _ in }, dragURLs: { _ in dragURLs() },
+                               showContext: {}, requestTrash: {}, canTrash: false, showsGrabCursor: true)
+                .accessibilityHidden(true)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 5) {
+            HStack(spacing: 8) {
+                if photos.entries.contains(where: \.failed) {
+                    Label("Retry or remove failed photos.", systemImage: "exclamationmark.circle")
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else if !photos.isReady {
+                    let loaded = photos.entries.filter { !$0.isLoading }.count
+                    Text("Preparing photos \(loaded)/\(photos.entries.count)")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(spacing: 6) {
+                        Image(systemName: "circle.grid.3x3.fill")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        Text("Attachments").fontWeight(.semibold)
+                        Text("Drag together (\(files.count + photos.entries.count))")
+                    }
+                    .foregroundStyle(canExport ? .primary : .secondary)
+                    .frame(maxWidth: .infinity, minHeight: 23, alignment: .leading)
+                    .overlay { dragSurface }
+                    .help(canExport ? dragHelp : "")
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint(Text(canExport ? dragHelp : ""))
+                    .accessibilityIdentifier("desktop.attachments.drag")
+                    .disabled(!canExport)
+                }
+                Button("Clear All", action: clear)
+                    .fixedSize()
+                    .accessibilityIdentifier("desktop.attachments.clear")
+            }
+            .frame(height: 23)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 6) {
                     ForEach(files) { item in
@@ -63,52 +109,37 @@ struct AttachmentTray: View {
                 }
             }
             .frame(height: 29)
-            HStack(spacing: 8) {
-                if photos.entries.contains(where: \.failed) {
-                    Label("Retry or remove failed photos.", systemImage: "exclamationmark.circle")
-                        .foregroundStyle(.orange)
-                } else if !photos.isReady {
-                    let loaded = photos.entries.filter { !$0.isLoading }.count
-                    Text("Preparing photos \(loaded)/\(photos.entries.count)")
-                        .foregroundStyle(.secondary)
-                } else {
-                    Label("Drag together (\(files.count + photos.entries.count))", systemImage: "hand.draw")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 9)
-                        .frame(height: 23)
-                        .foregroundStyle(Color.accentColor)
-                        .background(Color.accentColor.opacity(0.13), in: Capsule())
-                        .overlay {
-                            FilePointerSurface(clicked: { _,_ in }, dragURLs: { _ in dragURLs() },
-                                               showContext: {}, requestTrash: {}, canTrash: false)
-                                .accessibilityHidden(true)
-                        }
-                        .accessibilityIdentifier("desktop.attachments.drag")
-                        .opacity(canExport ? 1 : 0.5)
-                        .allowsHitTesting(canExport)
-                }
-                Spacer(minLength: 2)
-                Button("Clear All", action: clear)
-                    .accessibilityIdentifier("desktop.attachments.clear")
-            }
-            .frame(height: 23)
         }
         .buttonStyle(.borderless)
         .font(.caption)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
+        .background {
+            if reduceTransparency || contrast == .increased {
+                Color(nsColor: .controlBackgroundColor)
+            } else {
+                Rectangle().fill(.thinMaterial)
+            }
+        }
     }
 
     private func token<Icon: View>(name: String, remove: @escaping () -> Void,
                                    @ViewBuilder icon: () -> Icon) -> some View {
         HStack(spacing: 4) {
-            icon().frame(width: 21, height: 21).clipShape(RoundedRectangle(cornerRadius: 4))
-            Text(name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 86)
-            Button(action: remove) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                .accessibilityLabel("Remove \(name) from attachments")
+            HStack(spacing: 4) {
+                icon().frame(width: 21, height: 21).clipShape(RoundedRectangle(cornerRadius: 4))
+                Text(name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 86)
+            }
+            .overlay { dragSurface }
+            .help(canExport ? name + "\n" + dragHelp : name)
+            Button(action: remove) {
+                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    .frame(width: 20, height: 21)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Remove \(name) from attachments")
         }
         .padding(4)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
-        .help(name)
     }
 }

@@ -7,21 +7,27 @@ struct FolderSearchBar: View {
     let close: () -> Void
     let escape: () -> Void
 
+    private var filter: Binding<FolderFilter> {
+        Binding(get: { session.filter }, set: { session.apply($0) })
+    }
+
     var body: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search file names", text: Binding(
-                    get: { session.filter.query },
-                    set: { query in change { $0.query = query } }
-                ))
-                .textFieldStyle(.plain)
-                .focused(focus)
-                .onSubmit(finish)
-                .onExitCommand(perform: escape)
-                .accessibilityIdentifier("desktop.search.field")
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                TextField("Search file names", text: filter.query)
+                    .textFieldStyle(.roundedBorder)
+                    .focused(focus)
+                    .onSubmit(finish)
+                    .onExitCommand(perform: escape)
+                    .accessibilityIdentifier("desktop.search.field")
                 if !session.filter.query.isEmpty {
-                    Button { change { $0.query = "" } } label: {
+                    Button {
+                        filter.query.wrappedValue = ""
+                        focus.wrappedValue = true
+                    } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
                     .accessibilityLabel("Clear Search")
@@ -31,46 +37,27 @@ struct FolderSearchBar: View {
                     .font(.callout)
                     .accessibilityIdentifier("desktop.search.done")
             }
-            .padding(.horizontal, 4)
-            HStack(spacing: 4) {
-                ForEach(FolderFilter.Kind.allCases, id: \.rawValue) { kind in
-                    chip(kind.title, active: session.filter.kind == kind, id: kind.rawValue) {
-                        change { $0.kind = kind }
+            .buttonStyle(.borderless)
+            HStack(spacing: 8) {
+                Picker("Kind", selection: filter.kind) {
+                    ForEach(FolderFilter.Kind.allCases, id: \.rawValue) { kind in
+                        Text(kind.title)
+                            .tag(kind)
+                            .accessibilityIdentifier("desktop.filter.\(kind.rawValue)")
                     }
                 }
-                Spacer(minLength: 0)
-                chip(String(localized: "Today"), active: session.filter.modifiedToday, id: "today") {
-                    change { $0.modifiedToday.toggle() }
-                }
-                .help("Modified today")
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                Toggle("Today", isOn: filter.modifiedToday)
+                    .toggleStyle(.checkbox)
+                    .fixedSize()
+                    .help("Modified today")
+                    .accessibilityIdentifier("desktop.filter.today")
             }
+            .controlSize(.small)
         }
-        .buttonStyle(.borderless)
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-    }
-
-    private func change(_ mutation: (inout FolderFilter) -> Void) {
-        var value = session.filter
-        mutation(&value)
-        session.apply(value)
-    }
-
-    private func chip(_ label: String, active: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label)
-                .font(.caption.weight(.medium))
-                .lineLimit(1)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .foregroundStyle(active ? Color.accentColor : Color.primary)
-                .background(active ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.09),
-                            in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("desktop.filter.\(id)")
-        .accessibilityAddTraits(active ? .isSelected : [])
+        .padding(.vertical, 6)
     }
 }
 

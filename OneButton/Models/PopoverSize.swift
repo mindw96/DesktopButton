@@ -11,6 +11,7 @@ final class PopoverSize: ObservableObject {
     @Published private(set) var resizesFromLeadingEdge = true
     private var preferredSize: CGSize
     private var availableSize: CGSize
+    private var drag: (point: CGPoint, size: CGSize, leading: Bool)?
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults) {
@@ -32,14 +33,33 @@ final class PopoverSize: ObservableObject {
 
     func resize(to proposed: CGSize) {
         let next = Self.clamped(proposed, available: availableSize)
-        guard next != size else { return }
-        // Resizing one axis on a small screen preserves the preference for the other.
-        if next.width != size.width { preferredSize.width = next.width }
-        if next.height != size.height { preferredSize.height = next.height }
-        size = next
+        if next != size { size = next }
+    }
+
+    func beginDrag(at point: CGPoint) {
+        drag = (point, size, resizesFromLeadingEdge)
+    }
+
+    func drag(to point: CGPoint) {
+        guard let drag else { return }
+        resize(to: Self.draggedSize(from: drag.size, start: drag.point, current: point,
+                                    fromLeadingEdge: drag.leading))
+    }
+
+    @discardableResult
+    func finishDrag(commit: Bool) -> Bool {
+        guard drag != nil else { return false }
+        drag = nil
+        if commit { save() } else { resize(to: preferredSize) }
+        return true
     }
 
     func save() {
+        // Compare with the fitted preference, so a round trip on a small screen preserves each axis.
+        let original = Self.clamped(preferredSize, available: availableSize)
+        guard size != original else { return }
+        if size.width != original.width { preferredSize.width = size.width }
+        if size.height != original.height { preferredSize.height = size.height }
         defaults.set(preferredSize.width, forKey: "popoverWidth")
         defaults.set(preferredSize.height, forKey: "popoverHeight")
     }

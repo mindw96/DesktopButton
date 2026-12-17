@@ -19,10 +19,12 @@ struct DesktopMenuView: View {
     @State private var marqueeRect: CGRect?
     @State private var pendingTrash: [DesktopItem] = []
     @FocusState private var filesAreFocused: Bool
+    @AccessibilityFocusState(for: .voiceOver) private var spokenFile: FileSelectionKey?
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
     @AppStorage private var layout: DesktopLayout
     @AppStorage private var iconSize: DesktopIconSize
-    @State private var resizeStart: (point: CGPoint, size: CGSize)?
-    @GestureState private var isResizing = false
 
     #if APP_STORE
     init(store: DesktopStore, session: MenuSession, loginItemController: LoginItemController,
@@ -117,13 +119,6 @@ struct DesktopMenuView: View {
             Text(dockIconController.errorMessage ?? loginItemController.errorMessage ?? "")
         }
         .onMoveCommand { direction in moveSelection(direction) }
-        .onChange(of: isResizing) { active in
-            filesAreFocused = !active
-            if !active {
-                resizeStart = nil
-                popoverSize.save()
-            }
-        }
         .onChange(of: store.folderURL) { _ in
             selection = DesktopSelection()
             initialLead = session.filter.isActive ? nil : selection.returnFallback(in: store.items, hasPhotos: !photos.entries.isEmpty)
@@ -142,50 +137,80 @@ struct DesktopMenuView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "folder")
-                .font(.title3)
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(store.folderURL?.lastPathComponent ?? String(localized: "Connect Folder"))
-                    .font(.headline)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(store.folderURL?.path ?? String(localized: "Choose a folder to connect."))
-                    .accessibilityIdentifier("desktop.folder.name")
-                Text(folderSubtitle)
-                    .lineLimit(1)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 4)
-            HStack(spacing: 2) {
-                layoutButton(.list, symbol: "list.bullet", label: String(localized: "List View"))
-                layoutButton(.grid, symbol: "square.grid.2x2", label: String(localized: "Grid View"))
-            }
-            .padding(2)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
-            if store.hasConnection {
-                Button {
-                    session.searchVisible = true
-                    DispatchQueue.main.async {
-                        if session.searchVisible { searching = true }
-                    }
-                } label: {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(session.searchVisible ? Color.accentColor : .primary)
-                        .frame(width: 22, height: 24)
+        // Keep the file viewport usable when search and attachments share a short panel.
+        let compact = popoverSize.size.height < 360 || popoverSize.size.width >= 480
+        let rows = compact ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 6))
+        return rows {
+            HStack(spacing: 5) {
+                if !compact || popoverSize.size.width >= 360 {
+                    Image(systemName: "folder")
+                        .font(.title3)
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
                 }
-                .buttonStyle(.borderless)
-                .keyboardShortcut("f", modifiers: .command)
-                .accessibilityIdentifier("desktop.search")
-                .accessibilityLabel("Search")
-                .help("Search (⌘F)")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.folderURL?.lastPathComponent ?? String(localized: "Connect Folder"))
+                        .font(.headline)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(store.folderURL?.path ?? String(localized: "Choose a folder to connect."))
+                        .accessibilityIdentifier("desktop.folder.name")
+                    Text(folderSubtitle)
+                        .lineLimit(1)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                if store.hasConnection {
+                    Button {
+                        session.searchVisible = true
+                        DispatchQueue.main.async {
+                            if session.searchVisible { searching = true }
+                        }
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(session.searchVisible ? Color.accentColor : .primary)
+                            .frame(width: 22, height: 24)
+                    }
+                    .buttonStyle(.borderless)
+                    .keyboardShortcut("f", modifiers: .command)
+                    .accessibilityIdentifier("desktop.search")
+                    .accessibilityLabel("Search")
+                    .help("Search (⌘F)")
+                }
+                settingsMenu
             }
-            sortMenu
+            HStack(spacing: 5) {
+                Picker("View", selection: $layout) {
+                    Image(systemName: "list.bullet")
+                        .accessibilityLabel("List View")
+                        .accessibilityIdentifier("desktop.view.list")
+                        .tag(DesktopLayout.list)
+                    Image(systemName: "square.grid.2x2")
+                        .accessibilityLabel("Grid View")
+                        .accessibilityIdentifier("desktop.view.grid")
+                        .tag(DesktopLayout.grid)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .controlSize(.small)
+                .fixedSize()
+                if !compact { Spacer(minLength: 0) }
+                if #available(macOS 26, *), !compact, !reduceTransparency, contrast == .standard {
+                    fileActions.padding(.horizontal, 7).padding(.vertical, 2).glassEffect(.regular, in: .capsule)
+                } else {
+                    fileActions
+                }
+            }
+        }
+        .padding(.horizontal, compact ? 8 : 12)
+        .padding(.vertical, compact ? 6 : 9)
+    }
+
+    private var fileActions: some View {
+        HStack(spacing: 6) {
             if store.hasConnection && photos.entries.isEmpty {
-                Button { requestTrash() } label: { Image(systemName: "trash") }
+                Button { requestTrash() } label: { Image(systemName: "trash").frame(width: 22, height: 24) }
                     .buttonStyle(.borderless)
                     .help("Move to Trash…")
                     .accessibilityLabel("Move to Trash…")
@@ -193,13 +218,15 @@ struct DesktopMenuView: View {
                     .keyboardShortcut(.delete, modifiers: .command)
                     .disabled(selection.ids.isEmpty || !canInteract || searching)
             }
-            if store.isLoading {
-                ProgressView().controlSize(.small).accessibilityLabel("Loading Files")
-            }
+            sortMenu
             Button {
                 Task { await store.refresh() }
             } label: {
-                Image(systemName: "arrow.clockwise")
+                ZStack {
+                    Image(systemName: "arrow.clockwise").opacity(store.isLoading ? 0 : 1)
+                    if store.isLoading { ProgressView().controlSize(.small).accessibilityLabel("Loading Files") }
+                }
+                .frame(width: 22, height: 24)
             }
             .buttonStyle(.borderless)
             .help("Refresh (⌘R)")
@@ -208,8 +235,6 @@ struct DesktopMenuView: View {
             .keyboardShortcut("r", modifiers: .command)
             .disabled(!store.hasConnection || store.isLoading || store.isChoosingFolder || store.isTrashing)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 13)
     }
 
     private var folderSubtitle: String {
@@ -217,22 +242,6 @@ struct DesktopMenuView: View {
         if store.folderURL == nil { return "Folder In Bar" }
         if session.filter.isActive { return String(localized: "\(store.items.count) of \(store.totalItemCount)") }
         return String(localized: "\(store.items.count) items")
-    }
-
-    private func layoutButton(_ value: DesktopLayout, symbol: String, label: String) -> some View {
-        Button {
-            layout = value
-        } label: {
-            Image(systemName: symbol)
-                .frame(width: 24, height: 24)
-                .background(layout == value ? Color.primary.opacity(0.12) : .clear,
-                            in: RoundedRectangle(cornerRadius: 4))
-        }
-        .buttonStyle(.plain)
-        .help(label)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier("desktop.view.\(value.rawValue)")
-        .accessibilityAddTraits(layout == value ? .isSelected : [])
     }
 
     private var sortMenu: some View {
@@ -394,6 +403,9 @@ struct DesktopMenuView: View {
 
     private func itemButton(_ item: DesktopItem) -> some View {
         let selected = selection.contains(item)
+        let focused = filesAreFocused && !searching && initialLead != nil && initialLead == item.selectionKey
+        let shape = RoundedRectangle(cornerRadius: layout == .list ? 5 : 8)
+        let outlined = selected && (layout == .grid || contrast == .increased || differentiate)
         return Button {
             select(item, modifiers: [])
         } label: {
@@ -402,14 +414,30 @@ struct DesktopMenuView: View {
                                iconSize: iconSize.listSize)
                     .frame(height: fileLayout.rowHeight)
                     .padding(.horizontal, 6)
-                    .background(selected ? Color.accentColor.opacity(0.18) : .clear,
-                                in: RoundedRectangle(cornerRadius: 5))
+                    .padding(.trailing, differentiate ? 16 : 0)
             } else {
                 DesktopItemTile(item: item, isOpening: store.openingURL == item.url,
-                                isSelected: selected, iconSize: iconSize.gridSize)
+                                iconSize: iconSize.gridSize)
             }
         }
         .buttonStyle(.plain)
+        .background(selected ? Color.accentColor.opacity(0.18) : .clear, in: shape)
+        .overlay {
+            if focused {
+                shape.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
+            } else if outlined {
+                shape.strokeBorder(contrast == .increased ? Color.primary : Color.accentColor.opacity(0.65))
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if selected && differentiate {
+                Image(systemName: "checkmark.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color(nsColor: .textBackgroundColor), Color.primary)
+                    .padding(3)
+                    .accessibilityHidden(true)
+            }
+        }
         .overlay {
             FilePointerSurface(
                 clicked: { modifiers, count in
@@ -428,7 +456,8 @@ struct DesktopMenuView: View {
                 canTrash: photos.entries.isEmpty,
                 shareItem: {
                     guard selection.contains(item), canInteract else { return nil }
-                    return session.sharing.menuItem(for: store.dragURLs(for: selectedItems))
+                    return session.sharing.menuItem(for: store.dragURLs(for: selectedItems),
+                                                    excludingPhotos: !photos.entries.isEmpty)
                 },
                 reveal: {
                     guard selection.contains(item), canInteract else { return }
@@ -446,6 +475,7 @@ struct DesktopMenuView: View {
         .help(String(localized: "\(item.name)\nDrag from empty space to select items. Drag selected items to another app."))
         .accessibilityIdentifier("desktop.item.\(item.name)")
         .accessibilityLabel(item.name)
+        .accessibilityFocused($spokenFile, equals: item.selectionKey)
         .accessibilityHint(item.isDirectory
                            ? String(localized: "Click once to select, or double-click to open in Finder.")
                            : String(localized: "Click once to select, double-click to open, or drag to another app to attach."))
@@ -454,10 +484,13 @@ struct DesktopMenuView: View {
         .accessibilityAction(named: selected ? Text("Remove from Selection") : Text("Add to Selection")) {
             select(item, modifiers: .command)
         }
-        .accessibilityAction(named: "Move to Trash…") {
-            guard photos.entries.isEmpty else { return }
-            if !selected { select(item, modifiers: []) }
-            requestTrash()
+        .accessibilityActions {
+            if photos.entries.isEmpty {
+                Button("Move to Trash…") {
+                    if !selected { select(item, modifiers: []) }
+                    requestTrash()
+                }
+            }
         }
     }
 
@@ -542,26 +575,27 @@ struct DesktopMenuView: View {
         HStack(spacing: 6) {
             if popoverSize.resizesFromLeadingEdge { resizeHandle }
             if store.hasConnection {
+                let folderAction = store.folderURL == nil
+                    ? String(localized: "Reconnect Folder…") : String(localized: "Change Folder…")
                 Button(action: chooseFolder) {
                     ViewThatFits(in: .horizontal) {
-                        Text("Reconnect Folder…").fixedSize()
+                        Text(folderAction).fixedSize()
                         Image(systemName: "folder.badge.gearshape")
                     }
                 }
-                    .accessibilityLabel("Reconnect Folder…")
-                    .help("Reconnect Folder…")
+                    .accessibilityLabel(folderAction)
+                    .help(folderAction)
                     .disabled(!canInteract)
                     .accessibilityIdentifier("desktop.reconnect")
             }
             Spacer(minLength: 0)
             PhotoSourceMenu(choose: session.choosePhotos)
                 .disabled(!canInteract)
-            if !selection.ids.isEmpty || !photos.entries.isEmpty {
-                SystemShareButton(enabled: canExport) {
-                    session.sharing.present(exportSelection(), from: $0)
-                }
-                .frame(width: 23, height: 23)
+            SystemShareButton(enabled: canExport,
+                              attachmentCount: photos.entries.isEmpty ? nil : selection.ids.count + photos.entries.count) {
+                session.sharing.present(exportSelection(), from: $0)
             }
+            .frame(width: 23, height: 23)
             #if !APP_STORE
             Menu {
                 Button("Check for Updates…") {
@@ -591,64 +625,67 @@ struct DesktopMenuView: View {
             .accessibilityLabel("App Updates")
             .accessibilityIdentifier("desktop.updates")
             #endif
-            Menu {
-                Menu("Icon Size") {
-                    ForEach(DesktopIconSize.allCases, id: \.self) { size in
-                        Toggle(size.title, isOn: Binding(
-                            get: { iconSize == size },
-                            set: { if $0 { iconSize = size } }
-                        ))
-                        .accessibilityIdentifier("desktop.icon-size.\(size.rawValue)")
-                    }
-                }
-                .accessibilityIdentifier("desktop.icon-size")
-                Divider()
-                Toggle("Show Icon in Dock", isOn: Binding(
-                    get: { dockIconController.showsIcon },
-                    set: { dockIconController.setShowsIcon($0) }
-                ))
-                .accessibilityIdentifier("desktop.show-in-dock")
-                Divider()
-                Toggle(loginItemController.status == .requiresApproval
-                       ? String(localized: "Launch at Login (Approval Required)") : String(localized: "Launch at Login"), isOn: Binding(
-                    get: { loginItemController.isRegistered },
-                    set: { loginItemController.setEnabled($0) }
-                ))
-                .disabled(!loginItemController.allowsChanges)
-                .accessibilityIdentifier("desktop.login-at-launch")
-                if loginItemController.status == .requiresApproval {
-                    Text("Allow this app in System Settings to launch at login.")
-                    Button("Open Login Item Settings…") {
-                        dismiss()
-                        loginItemController.openSystemSettings()
-                    }
-                }
-                #if APP_STORE
-                Divider()
-                Link("Privacy Policy", destination: URL(string: "https://mindw96.github.io/DesktopButton/privacy.html")!)
-                    .accessibilityIdentifier("desktop.privacy")
-                Link("Help & Support", destination: URL(string: "https://mindw96.github.io/DesktopButton/support.html")!)
-                    .accessibilityIdentifier("desktop.support")
-                #endif
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 11))
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Settings")
-            .accessibilityLabel("Settings")
-            .accessibilityIdentifier("desktop.settings")
-            Button("Quit") { NSApplication.shared.terminate(nil) }
-                .keyboardShortcut("q", modifiers: .command)
-                .accessibilityIdentifier("desktop.quit")
             if !popoverSize.resizesFromLeadingEdge { resizeHandle }
         }
         .font(.caption)
         .buttonStyle(.borderless)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
+    }
+
+    private var settingsMenu: some View {
+        Menu {
+            Menu("Icon Size") {
+                ForEach(DesktopIconSize.allCases, id: \.self) { size in
+                    Toggle(size.title, isOn: Binding(
+                        get: { iconSize == size },
+                        set: { if $0 { iconSize = size } }
+                    ))
+                    .accessibilityIdentifier("desktop.icon-size.\(size.rawValue)")
+                }
+            }
+            .accessibilityIdentifier("desktop.icon-size")
+            Divider()
+            Toggle("Show Icon in Dock", isOn: Binding(
+                get: { dockIconController.showsIcon },
+                set: { dockIconController.setShowsIcon($0) }
+            ))
+            .accessibilityIdentifier("desktop.show-in-dock")
+            Divider()
+            Toggle(loginItemController.status == .requiresApproval
+                   ? String(localized: "Launch at Login (Approval Required)") : String(localized: "Launch at Login"), isOn: Binding(
+                get: { loginItemController.isRegistered },
+                set: { loginItemController.setEnabled($0) }
+            ))
+            .disabled(!loginItemController.allowsChanges)
+            .accessibilityIdentifier("desktop.login-at-launch")
+            if loginItemController.status == .requiresApproval {
+                Text("Allow this app in System Settings to launch at login.")
+                Button("Open Login Item Settings…") {
+                    dismiss()
+                    loginItemController.openSystemSettings()
+                }
+            }
+            #if APP_STORE
+            Divider()
+            Link("Privacy Policy", destination: URL(string: "https://mindw96.github.io/DesktopButton/privacy.html")!)
+                .accessibilityIdentifier("desktop.privacy")
+            Link("Help & Support", destination: URL(string: "https://mindw96.github.io/DesktopButton/support.html")!)
+                .accessibilityIdentifier("desktop.support")
+            #endif
+            Divider()
+            Button("Quit") { NSApplication.shared.terminate(nil) }
+                .keyboardShortcut("q", modifiers: .command)
+                .accessibilityIdentifier("desktop.quit")
+        } label: {
+            Image(systemName: "gearshape").frame(width: 22, height: 24)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Settings")
+        .accessibilityLabel("Settings")
+        .accessibilityIdentifier("desktop.settings")
     }
 
     private var resizeHandle: some View {
@@ -659,18 +696,7 @@ struct DesktopMenuView: View {
             .frame(width: 22, height: 22)
             .contentShape(Rectangle())
             .help("Drag the corner to adjust the window width and height.")
-            .gesture(DragGesture(minimumDistance: 0)
-                .updating($isResizing) { _, active, _ in active = true }
-                .onChanged { _ in
-                    // Screen coordinates stay stable while the popover repositions itself.
-                    if resizeStart == nil { resizeStart = (NSEvent.mouseLocation, popoverSize.size) }
-                    guard let start = resizeStart else { return }
-                    popoverSize.resize(to: PopoverSize.draggedSize(
-                        from: start.size, start: start.point, current: NSEvent.mouseLocation,
-                        fromLeadingEdge: popoverSize.resizesFromLeadingEdge
-                    ))
-                }
-            )
+            .overlay { ResizeGrip(size: popoverSize).accessibilityHidden(true) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Resize Window")
             .accessibilityValue(String(localized: "Width \(Int(popoverSize.size.width)), height \(Int(popoverSize.size.height))"))
@@ -692,6 +718,7 @@ struct DesktopMenuView: View {
         searching = false
         filesAreFocused = true
         initialLead = selection.returnFallback(in: store.items, hasPhotos: !photos.entries.isEmpty)
+        if let target = selection.visibleLead(in: store.items) ?? initialLead { spokenFile = target }
     }
 
     private func scrollToResult(_ scroll: ScrollViewProxy) {
@@ -710,6 +737,7 @@ struct DesktopMenuView: View {
     }
 
     private func escape() {
+        if popoverSize.finishDrag(commit: false) { return }
         if !pendingTrash.isEmpty { pendingTrash = [] }
         else if session.searchVisible && store.hasConnection {
             if session.filter.query.isEmpty { closeSearch() }
@@ -734,7 +762,7 @@ struct DesktopMenuView: View {
 
     private func openSelection() {
         guard !searching, canInteract, pendingTrash.isEmpty, marqueeRect == nil else { return }
-        if selection.ids.isEmpty, let initialLead, let first = store.items.first,
+        if filesAreFocused, selection.ids.isEmpty, let initialLead, let first = store.items.first,
            first.selectionKey == initialLead, photos.entries.isEmpty { select(first, modifiers: []) }
         if selection.ids.count == 1, let item = selectedItems.first { open(item) }
     }
@@ -746,6 +774,47 @@ struct DesktopMenuView: View {
                                                itemCount: store.items.count,
                                                columnCount: gridColumnCount) else { return }
         select(store.items[next], modifiers: NSEvent.modifierFlags.intersection(.shift))
+        spokenFile = selection.lead
+    }
+}
+
+// Keep the same responder through popover layout changes and intercept Esc only during a drag.
+struct ResizeGrip: NSViewRepresentable {
+    let size: PopoverSize
+
+    func makeNSView(context: Context) -> Grip { Grip() }
+    func updateNSView(_ view: Grip, context: Context) { view.model = size }
+
+    final class Grip: NSView {
+        weak var model: PopoverSize?
+
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func mouseDown(with event: NSEvent) {
+            guard let model, let window else { return }
+            model.beginDrag(at: NSEvent.mouseLocation)
+            var commit = false
+            // Read Escape in the same tracking loop as mouse-up, before the popover can dismiss.
+            window.trackEvents(matching: [.leftMouseDragged, .leftMouseUp, .keyDown],
+                               timeout: 0.25, mode: .eventTracking) { event, stop in
+                guard let event else {
+                    if !window.isKeyWindow || NSEvent.pressedMouseButtons & 1 == 0 { stop.pointee = true }
+                    return
+                }
+                switch event.type {
+                case .leftMouseDragged:
+                    model.drag(to: NSEvent.mouseLocation)
+                case .leftMouseUp:
+                    commit = true
+                    stop.pointee = true
+                case .keyDown where event.keyCode == 53:
+                    stop.pointee = true
+                default:
+                    NSApp.sendEvent(event)
+                }
+            }
+            model.finishDrag(commit: commit)
+        }
     }
 }
 
@@ -775,7 +844,6 @@ private struct DesktopItemRow: View {
 private struct DesktopItemTile: View {
     let item: DesktopItem
     let isOpening: Bool
-    let isSelected: Bool
     let iconSize: CGFloat
 
     var body: some View {
@@ -793,12 +861,6 @@ private struct DesktopItemTile: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, minHeight: iconSize + 50, maxHeight: iconSize + 50)
-        .background(isSelected ? Color.accentColor.opacity(0.18) : .clear,
-                    in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(isSelected ? Color.accentColor.opacity(0.5) : .clear, lineWidth: 1)
-        }
         .contentShape(Rectangle())
     }
 }
@@ -896,9 +958,12 @@ struct FilePointerSurface: NSViewRepresentable {
     var canTrash = true
     var shareItem: (() -> NSMenuItem?)?
     var reveal: (() -> Void)?
+    var showsGrabCursor = false
 
     func makeNSView(context: Context) -> PointerView { PointerView() }
-    func updateNSView(_ view: PointerView, context: Context) { view.actions = self }
+    func updateNSView(_ view: PointerView, context: Context) {
+        view.actions = context.environment.isEnabled ? self : nil
+    }
 
     static func draggingItems(for urls: [URL], at point: NSPoint) -> [NSDraggingItem] {
         let frame = NSRect(x: point.x - 16, y: point.y - 16, width: 32, height: 32)
@@ -912,15 +977,50 @@ struct FilePointerSurface: NSViewRepresentable {
     }
 
     final class PointerView: NSView, NSDraggingSource {
-        var actions: FilePointerSurface?
-        private var press: NSEvent?
+        var actions: FilePointerSurface? {
+            didSet {
+                if actions == nil { press = nil }
+                if oldValue?.showsGrabCursor != actions?.showsGrabCursor {
+                    window?.invalidateCursorRects(for: self)
+                    needsDisplay = true
+                }
+            }
+        }
+        private var press: NSEvent? { didSet { needsDisplay = true } }
+        private var hovering = false { didSet { needsDisplay = true } }
+        private var tracking: NSTrackingArea?
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            guard tracking == nil else { return }
+            let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeInKeyWindow],
+                                      owner: self, userInfo: nil)
+            addTrackingArea(area)
+            tracking = area
+        }
+
+        override func resetCursorRects() {
+            super.resetCursorRects()
+            if actions?.showsGrabCursor == true { addCursorRect(visibleRect, cursor: .openHand) }
+        }
+
+        override func mouseEntered(with event: NSEvent) { hovering = true }
+        override func mouseExited(with event: NSEvent) { hovering = false }
+
+        override func draw(_ dirtyRect: NSRect) {
+            guard actions != nil, press != nil || hovering else { return }
+            NSColor.labelColor.withAlphaComponent(press == nil ? 0.06 : 0.14).setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: 5, yRadius: 5).fill()
+        }
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-        override func mouseDown(with event: NSEvent) { press = event }
+        override func mouseDown(with event: NSEvent) {
+            if actions != nil { press = event }
+        }
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {
-            if newWindow == nil { press = nil }
+            if newWindow == nil { press = nil; hovering = false }
             super.viewWillMove(toWindow: newWindow)
         }
 
@@ -938,6 +1038,7 @@ struct FilePointerSurface: NSViewRepresentable {
             let current = event.locationInWindow
             guard hypot(current.x - start.x, current.y - start.y) >= 4 else { return }
             self.press = nil
+            hovering = false
             guard let urls = actions?.dragURLs(press.modifierFlags), !urls.isEmpty else { return }
             let draggingItems = FilePointerSurface.draggingItems(for: urls, at: convert(current, from: nil))
             let session = beginDraggingSession(with: draggingItems, event: event, source: self)

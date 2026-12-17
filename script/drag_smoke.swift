@@ -167,17 +167,24 @@ func closeDragFixtureDocument(_ url: URL) throws {
 }
 
 func showTestPanel(_ process: NSRunningApplication, at sourceURL: URL, in app: AXUIElement) throws {
-    if identified("desktop.sort", in: app) == nil {
+    func panelReady() -> Bool {
+        ownedOnscreenWindow(process.processIdentifier) != nil && identified("desktop.sort", in: app) != nil
+    }
+    for _ in 0..<2 {
+        if panelReady() { break }
         try require(process.bundleURL?.resolvingSymlinksInPath() == sourceURL.resolvingSymlinksInPath(),
                     "Refusing to reopen an unexpected app")
+        try require(!process.isTerminated, "Test app terminated")
+        process.activate(options: [])
         let reopen = Process()
         reopen.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         reopen.arguments = ["-a", sourceURL.path]
         try reopen.run()
         reopen.waitUntilExit()
         try require(reopen.terminationStatus == 0, "Could not reopen test app")
+        if until(6, panelReady) { break }
     }
-    try require(until(5) { identified("desktop.sort", in: app) != nil }, "Test popup missing")
+    try require(panelReady(), "Test popup missing")
     let displays = NSScreen.screens.compactMap { screen -> CGRect? in
         guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
         return CGDisplayBounds(number.uint32Value)
@@ -227,9 +234,17 @@ func connectTestFolder(_ folder: URL, source: NSRunningApplication, sourceURL: U
         return URL(fileURLWithPath: path).resolvingSymlinksInPath() == folder.resolvingSymlinksInPath()
     },
                 "Picker path differs from the temporary test directory")
+    // The Go to Folder sheet resolves the typed path asynchronously.
+    pumpRunLoop(0.6)
+    try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier,
+                "Folder picker lost focus before confirmation")
     try key(36, to: source.processIdentifier, system: true)
-    try require(until(4) { labeled(folder.lastPathComponent, in: sourceAX) != nil }, "Picker did not show test directory")
-    try press(labeled("연결", in: sourceAX), "confirm test directory")
+    try require(until(7) { labeled(folder.lastPathComponent, in: sourceAX) != nil }, "Picker did not show test directory")
+    pumpRunLoop(0.5)
+    try require(labeled(folder.lastPathComponent, in: sourceAX) != nil, "Temporary folder changed")
+    guard let connect = labeled("연결", in: sourceAX), value(connect, kAXEnabledAttribute) as? Bool == true
+    else { throw SmokeFailure(description: "Folder confirmation unavailable") }
+    try press(connect, "confirm test directory")
     try require(until(5) { labeled("연결", in: sourceAX) == nil }, "Folder picker did not close")
 }
 

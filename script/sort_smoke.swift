@@ -31,28 +31,7 @@ func runSortChecks(root: URL, sourceURL: URL) throws {
     process.activate(options: [])
     pumpRunLoop(1)
     var app = AXUIElementCreateApplication(process.processIdentifier)
-    try showTestPanel(process, at: sourceURL, in: app)
-    try require(until(5) { identified("desktop.connect", in: app) != nil }, "Connect control missing")
-    try press(identified("desktop.connect", in: app), "connect test folder")
-    try require(until(5) { labeled("연결", in: app) != nil }, "Folder picker missing")
-    try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == process.processIdentifier,
-                "Folder picker is not frontmost; no path typed")
-    try key(5, to: process.processIdentifier, flags: [.maskCommand, .maskShift], system: true)
-    pumpRunLoop(0.5)
-    var field: AXUIElement?
-    try require(until(4) {
-        field = elementValue(app, kAXFocusedUIElementAttribute)
-        return field.map { [kAXTextFieldRole, kAXComboBoxRole].contains(value($0, kAXRoleAttribute) as? String ?? "") } == true
-    }, "Folder picker path field missing")
-    if let field { try clickObserved(field) }
-    try key(0, to: process.processIdentifier, flags: .maskCommand, system: true)
-    try typeText(folder.path)
-    try require(until(3) { field.flatMap { value($0, kAXValueAttribute) as? String } == folder.path },
-                "Picker path differs from the temporary test folder")
-    try key(36, to: process.processIdentifier, system: true)
-    try require(until(4) { labeled(folder.lastPathComponent, in: app) != nil }, "Picker did not show test folder")
-    try press(labeled("연결", in: app), "confirm test folder")
-    try require(until(5) { labeled("연결", in: app) == nil }, "Folder picker did not close")
+    try connectTestFolder(folder, source: process, sourceURL: sourceURL, sourceAX: app)
 
     func showFiles() throws {
         if identified("desktop.sort", in: app) == nil { try showTestPanel(process, at: sourceURL, in: app) }

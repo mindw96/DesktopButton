@@ -43,21 +43,38 @@ func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     func checkHidden(_ suffix: String) throws {
         try require(until(4) { identified("desktop." + suffix, in: app) == nil }, "Still present: \(suffix)")
     }
+    func checkShare(_ enabled: Bool, label: String = "공유…") throws {
+        try require(until(4) {
+            guard let button = identified("desktop.share", in: app) else { return false }
+            return value(button, kAXEnabledAttribute) as? Bool == enabled &&
+                [kAXDescriptionAttribute, kAXHelpAttribute, kAXTitleAttribute].contains {
+                    value(button, $0) as? String == label
+                }
+        }, "Unexpected Share state, expected \(label) enabled=\(enabled)")
+    }
     let file = "item." + report.lastPathComponent
     let image = "item." + photo.lastPathComponent
     _ = try get(file)
     _ = try get(image)
+    try checkShare(false)
+    let photoButton = try observedFrame(get("photos"))
     try press(try get(image), "select temporary image")
-    _ = try get("share")
+    try checkShare(true)
+    try require(try observedFrame(get("photos")) == photoButton, "Share displaced Photos")
     try key(3, to: process.processIdentifier, flags: .maskCommand) // ⌘F
     try press(try get("filter.pdf"), "limit search to PDFs")
     try checkHidden(image)
-    try checkHidden("share")
+    try checkShare(false)
+    try click("search.field")
+    try key(36, to: process.processIdentifier)
+    pumpRunLoop(0.4)
+    try checkShare(false)
+    screenshot(process.processIdentifier, to: root.appendingPathComponent("keyboard-focus.png"))
     try click(file)
-    _ = try get("share")
+    try checkShare(true)
     try click("filter.today")
     _ = try get(file)
-    try click("filter.all")
+    try press(try get("filter.all"), "show all types modified today")
     _ = try get(image)
     try click("search.field")
     let query = try get("search.field")
@@ -76,7 +93,7 @@ func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     try checkHidden("search.field")
     print("PASS: PDF, Today, filename search, hidden selection, repeat ⌘F, two-stage Esc")
     try clickObserved(try get(file), flags: .maskCommand)
-    try checkHidden("share")
+    try checkShare(false)
     try click("photos")
     try press(try get("photos.all"), "pick generated photo on its own")
     func assertPhotoAlone(_ message: String) throws {
@@ -86,6 +103,8 @@ func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
         }, message)
     }
     try assertPhotoAlone("Expected one photo before typing")
+    try showTestPanel(process, at: sourceURL, in: app)
+    try checkShare(true, label: "첨부 항목 1개 공유…")
     try key(3, to: process.processIdentifier, flags: .maskCommand)
     try click("filter.pdf")
     try checkHidden(image)
@@ -102,6 +121,8 @@ func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     let all = try get("photos.all")
     try press(all, "pick generated photo")
     let handle = try get("attachments.drag")
+    try showTestPanel(process, at: sourceURL, in: app)
+    try checkShare(true, label: "첨부 항목 2개 모두 공유…")
     try checkHidden("trash")
     pumpRunLoop(0.8)
     screenshot(process.processIdentifier, to: root.appendingPathComponent("tray.png"))
@@ -130,11 +151,31 @@ func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     print("PASS: PDF and generated photo delivered together in order in a single copy-only drop")
     pumpRunLoop(1)
     try showTestPanel(process, at: sourceURL, in: app)
+    try press(labeled("첨부 모음에서 notes.PDF 빼기", in: app), "remove the PDF from attachments")
+    try assertPhotoAlone("Removing a file also removed the photo")
+    try checkShare(true, label: "첨부 항목 1개 공유…")
     try click("attachments.clear")
     try checkHidden("attachments.drag")
+    try checkShare(false)
     _ = try get("trash")
     try require(try Data(contentsOf: report) == data, "Original changed")
     print("PASS: clearing attachments preserves original and restores Trash")
+    try showTestPanel(process, at: sourceURL, in: app)
+    let pid = process.processIdentifier
+    let before = try observedWindowFrame(pid)
+    let grip = try observedFrame(get("resize"))
+    let startGrip = CGPoint(x: grip.midX, y: grip.midY)
+    let dx: CGFloat = grip.midX < before.midX ? 40 : -40
+    try dragBlank(from: startGrip, to: CGPoint(x: startGrip.x + dx, y: startGrip.y - 60)) { move in
+        try require(try observedWindowFrame(pid).height < before.height - 20, "Resize produced no preview")
+        try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, "Resize lost focus")
+        try key(53, to: pid)
+        try require(until(6) { (try? observedWindowFrame(pid).size) == before.size }, "Esc did not revert the preview during drag")
+        try move(CGPoint(x: startGrip.x + dx, y: startGrip.y - 80))
+    }
+    let restored = until(3) { (try? observedWindowFrame(pid).size) == before.size }
+    try require(restored, "Esc didn't restore the panel size: \(before.size) -> \(String(describing: try? observedWindowFrame(pid).size))")
+    print("PASS: Esc during resize restores the panel and ignores further movement")
     if CommandLine.arguments.contains("--check-photo-window") {
         stopDragApp(process)
         try require(until(8) { NSRunningApplication.runningApplications(withBundleIdentifier: "com.onebutton.desktop.dragtest").isEmpty },
@@ -155,7 +196,10 @@ func checkSystemPicker(_ url: URL) throws {
     let fileID = "desktop.item.notes.PDF"
     try require(until(7) { identified(fileID, in: app) != nil }, "Folder did not reopen")
     try press(identified(fileID, in: app), "select temp file")
-    try require(until(5) { identified("desktop.share", in: app) != nil }, "No share control on selected file")
+    try require(until(5) {
+        guard let button = identified("desktop.share", in: app) else { return false }
+        return value(button, kAXEnabledAttribute) as? Bool == true
+    }, "No active share control on selected file")
     func selectedPDF() -> Bool {
         guard var item = identified(fileID, in: app) else { return false }
         for _ in 0..<4 {

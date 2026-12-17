@@ -1,3 +1,21 @@
+# Mac App Store 1.2.1 (16) 업데이트 준비
+
+macOS 13 이상 · 1.2.0 (15) 심사 접수와 별개인 로컬 후보입니다.
+
+### 한국어 업데이트 설명
+
+- 검색 후 Return을 누르면 다음에 열릴 파일을 확인할 수 있습니다. 파일 종류와 오늘 수정한 항목을 함께 필터링하기도 쉬워졌습니다.
+- 사진과 파일을 함께 담은 경우 이름이나 미리보기에서도 전체 모음을 드래그할 수 있습니다. 공유 메뉴에서 어떤 항목이 포함되는지 확인할 수 있습니다.
+- 창 크기 조절 중 Esc를 누르면 이전 크기로 돌아갑니다. 작은 화면에서 조절한 뒤 큰 화면으로 돌아올 때 선호 크기를 더 정확하게 복원합니다.
+- 마우스와 키보드 반응, 선택 표시 및 VoiceOver 동작을 개선했습니다. 종료 메뉴는 상단의 설정으로 옮겼습니다.
+
+### English release notes
+
+- Press Return after searching to see which file will open next. Combine file type filters with the Today checkbox.
+- Drag a name or preview in the attachment tray to share the whole group. Share labels clarify which items are included.
+- Press Esc while resizing to restore the previous size. Switching between displays now preserves your preferred dimensions more reliably.
+- Improved pointer feedback, keyboard focus, selection indicators, and VoiceOver actions. Quit is now in Settings at the top of the panel.
+
 # Mac App Store 1.2.0 (15) 심사 제출
 
 2026년 12월 16일 23:31 KST에 심사를 신청했습니다. [접수 기록](submission-status.json)

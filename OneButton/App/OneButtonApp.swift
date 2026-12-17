@@ -79,10 +79,18 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
             self?.popover.performClose(nil)
         }
         #endif
-        popover.contentViewController = NSHostingController(rootView: menu)
-        sizeObservation = popoverSize.$size.sink { [weak self] size in
-            self?.popover.contentSize = size
-        }
+        // The popover owns its size. SwiftUI's previous intrinsic bounds can otherwise
+        // clamp each update to the preceding drag sample, including an Esc rollback.
+        let host = NSHostingController(rootView: menu)
+        host.sizingOptions = []
+        popover.contentViewController = host
+        popover.contentSize = popoverSize.size
+        sizeObservation = popoverSize.$size
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] size in
+                guard let self, self.popoverSize.size == size else { return }
+                self.popover.contentSize = size
+            }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.autosaveName = "OneButton"
@@ -188,7 +196,15 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
         if session.filter.modifiedToday { session.apply(session.filter, refresh: true) }
     }
 
+    func popoverShouldClose(_ popover: NSPopover) -> Bool {
+        // A transient popover may handle Escape before the grip's responder sees it.
+        if let event = NSApp.currentEvent, event.type == .keyDown, event.keyCode == 53,
+           popoverSize.finishDrag(commit: false) { return false }
+        return true
+    }
+
     func popoverDidClose(_ notification: Notification) {
+        popoverSize.finishDrag(commit: false)
         NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeScreenNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: .NSCalendarDayChanged, object: nil)
         stopOutsideClickMonitor()
