@@ -1,8 +1,25 @@
 # Folder In Bar 검증 기록
 
+## 1.3.0 (17) 즐겨찾기, 폴더 트리와 경로 막대 (2026-12-19)
+
+2026년 12월 19일 23:24:42 KST에 Xcode가 업로드 성공을 보고했습니다. App Store Connect에서 빌드 17을 연결해 23:27 KST에 macOS 1.3.0 한 건을 제출했고 [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/e4863c4c-3f6d-402d-9385-c9914e81765f)에서 **심사 대기 중**을 확인했습니다. [접수 기록](docs/app-store/submission-status.json) · [이전 버전 접수 기록](docs/app-store/submission-16.json)
+
+한국어 및 영어(미국) 앱 설명과 업데이트 사항, 심사 메모를 저장했습니다. 기존 스크린샷은 한국어 2장, 영어 1장입니다. 승인 후 모든 사용자에게 자동 출시하며 기존 평가를 유지합니다. GitHub Pages에 게시된 개인정보 처리방침과 지원 페이지는 저장소의 HTML 두 파일과 일치했습니다.
+
+소스 커밋은 `875814598a076740a8e5b8cb83468a0998121711`입니다. 앱과 프로젝트 관련 파일 56개의 SHA-256을 검사했습니다. `build/AppStore/FolderInBar-1.3.0-17.xcarchive`와 로컬 배포 패키지 `build/AppStore/export-17/Folder In Bar.pkg`의 arm64·x86_64 실행 파일 UUID가 일치했습니다. Mac 키체인에서 PKG 인증서 체인, Apple Distribution 앱 서명, 배포 프로필, 최소 macOS 13.0, 샌드박스 권한, 개인정보 매니페스트와 Sparkle 제외 여부를 검증했습니다.
+
+macOS 27.3, Xcode 27.3에서 검사했습니다. 기존 배포판과 설정을 분리하기 위해 화면 검증에는 `FolderInBarAppStore` Debug 빌드와 별도의 테스트 번들 ID `com.onebutton.desktop.dragtest`를 사용했습니다. 버전 변경 후 Xcode 테스트 116개를 다시 실행했습니다.
+
+- Xcode 호스팅 테스트 116개 통과, 실패 및 건너뜀 0개. 기본 폴더의 기존 읽기 전용 권한, 즐겨찾기 중복·이름 변경·제거, 상위 폴더 교체, 오래된 방문 기록, 심볼릭 링크와 패키지 차단, 단축어 시작 위치, 정렬 유지와 필터 초기화를 검사했습니다. 300 × 260pt에서 사이드바를 켠 경우와 끈 경우 모두 검색과 사진 모음을 표시하고 네 가지 시스템 화면 모드로 공유 버튼 배치를 확인했습니다.
+- 경로 막대에서 두 단계 위로 바로 이동한 뒤 이전 위치로 돌아오고, 사이드바로 이동한 뒤 중간 경로를 눌러 해당 폴더를 열었습니다. 긴 경로의 생략 메뉴, 추가 접근 창에서 취소와 허용, 허용 후 같은 상위 폴더로 돌아가기, 기본 폴더와 즐겨찾기 보존을 별도의 샌드박스 앱에서 확인했습니다. 단위 테스트로 같은 이름이 반복되는 경로, 기존 기본 폴더 권한 재사용, 임시 접근 권한의 비영구성을 검사했습니다.
+- `script/feature_smoke.sh RESULT_DIRECTORY TEST_APP --check-folders`에서 임시 폴더를 연결하고 더블클릭과 Return으로 두 단계 이동했습니다. 뒤로·앞으로·상위 이동과 사이드바 단축키, 트리 펼치기·접기, 같은 단계의 다른 폴더로 바로 이동, 외부에서 추가한 폴더 표시와 새로고침, 사이드바와 창 폭에 따른 격자 열 수를 확인했습니다. 앱 재실행 후 기본 폴더와 즐겨찾기 및 사이드바 표시 상태를 복원하고 현재 즐겨찾기를 제거한 뒤 원본 파일이 그대로인지 확인했습니다.
+- 한국어와 영어로 사이드바와 즐겨찾기 메뉴, 폴더 선택, 정렬, 검색, 파일 선택 및 열기를 검사했습니다. 목록과 격자에서 사각형 선택, 선택 취소, 다른 샌드박스 앱으로 단일·복수 파일 전달, 임시 파일과 폴더의 휴지통 이동 및 취소도 확인했습니다. 생성한 사진과 임시 PDF를 동시에 전달해 수신 순서와 내용을 검사했습니다.
+
+로컬 임시 폴더와 별도 테스트 앱을 사용했습니다. 배포판을 덮어쓰는 업그레이드, 네트워크 볼륨 및 iCloud 전용 항목의 복원은 검사하지 않았습니다.
+
 ## 1.2.1 (16) 조작과 접근성 개선 (2026-12-18)
 
-macOS 27.3 (26C62), Xcode 27.3 (27C47), Apple Silicon에서 검사했습니다. 2026년 12월 18일 01:46:45 KST에 Xcode에서 App Store Connect 업로드 성공과 Apple의 패키지 처리 시작을 확인했습니다. 02:00 KST에 macOS 1.2.1 (16) 한 건을 제출했습니다. [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a4312e8b-0101-470c-9532-be3132ee8966)에서 **심사 대기 중**을 확인했습니다. [접수 기록](docs/app-store/submission-status.json)
+macOS 27.3 (26C62), Xcode 27.3 (27C47), Apple Silicon에서 검사했습니다. 2026년 12월 18일 01:46:45 KST에 Xcode에서 App Store Connect 업로드 성공과 Apple의 패키지 처리 시작을 확인했습니다. 02:00 KST에 macOS 1.2.1 (16) 한 건을 제출했습니다. [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a4312e8b-0101-470c-9532-be3132ee8966)에서 **심사 대기 중**을 확인했습니다. [접수 기록](docs/app-store/submission-16.json)
 
 한국어와 영어(미국) 업데이트 설명과 빌드 16 심사 메모를 저장했습니다. 기존 스크린샷은 한국어 2장과 영어 1장입니다. 승인 후 모든 사용자에게 자동으로 출시하고 기존 평가를 유지하도록 설정되어 있습니다.
 

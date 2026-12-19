@@ -1,6 +1,32 @@
-# Mac App Store 1.2.1 (16) 심사 제출
+# Mac App Store 1.3.0 (17) 심사 제출
 
-macOS 13 이상 · 2026년 12월 18일 01:46 KST에 업로드하고 02:00 KST에 심사를 신청했습니다. [접수 기록](submission-status.json) · [빌드 검증 기록](../../VALIDATION.md)
+macOS 13 이상 · 2026년 12월 19일 23:24 KST에 업로드하고 23:27 KST에 심사를 신청했습니다. [접수 기록](submission-status.json) · [빌드 및 업로드 방법](BUILDING.md) · [검증 기록](../../VALIDATION.md)
+
+### 한국어 업데이트 설명
+
+- 사이드바의 즐겨찾기에 자주 쓰는 폴더를 추가하세요. 기존에 연결한 폴더는 기본 폴더로 유지됩니다.
+- 폴더를 더블클릭하거나 사이드바에서 하위 폴더를 펼쳐 메뉴 막대 안에서 파일을 찾아보세요.
+- 하단 경로 막대에서 폴더 이름을 클릭하면 여러 단계 위로 바로 이동합니다. 뒤로 가기와 앞으로 가기로 방금 본 폴더를 다시 열 수 있습니다.
+
+### English release notes
+
+- Add frequently used folders to Favorites in the sidebar. Your connected folder stays your main folder.
+- Double-click a folder or expand the folder tree in the sidebar to browse files right from the menu bar.
+- Click a folder in the path bar to jump up several levels. Use Back and Forward to revisit folders.
+
+### App Review notes
+
+Folder In Bar 1.3.0 (build 17) is a macOS menu bar app. No sign-in or sample account is required. The Dock icon is hidden by default.
+
+1. Click the folder icon in the menu bar. Choose Connect Folder and select a test folder with nested folders and a file. Reopen the panel from the menu bar if needed.
+2. Click Show Sidebar at the top left. Click + next to Favorites and choose a second folder. Click the main folder to return to it.
+3. Expand a folder with its disclosure arrow, then click a subfolder name. You can also double-click a folder in the file list. Click an ancestor in the path bar at the bottom, then use Back to return. The ellipsis menu lists hidden path components.
+4. To test optional access beyond the connected folders, click an enclosing folder outside the authorized scope. Cancel keeps the current location. Choosing Allow Access for that folder grants access until the app quits. This does not change the main folder or add a favorite.
+5. Right-click a favorite and choose Remove from Favorites. The original folder and files remain intact.
+
+# Mac App Store 1.2.1 (16) 배포 완료
+
+macOS 13 이상 · 2026년 12월 18일 01:46 KST에 업로드하고 02:00 KST에 심사를 신청했습니다. [접수 기록](submission-16.json) · [빌드 검증 기록](../../VALIDATION.md)
 
 ### 한국어 업데이트 설명
 

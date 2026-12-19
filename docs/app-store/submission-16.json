@@ -1,0 +1,33 @@
+{
+  "appStoreConnectAppID": "6833273093",
+  "bundleID": "com.onebutton.desktop",
+  "submissionID": "a4312e8b-0101-470c-9532-be3132ee8966",
+  "reviewURL": "https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a4312e8b-0101-470c-9532-be3132ee8966",
+  "version": "1.2.1",
+  "build": "16",
+  "uploadedAt": "2026-12-18T01:46:45+09:00",
+  "submittedAt": "2026-12-18T02:00+09:00",
+  "verifiedAt": "2026-12-18T02:01+09:00",
+  "recordedAt": "2026-12-18T02:01:48+09:00",
+  "reviewStatus": "WAITING_FOR_REVIEW",
+  "observedStatus": "심사 대기 중",
+  "uploadSucceeded": true,
+  "submittedForReview": true,
+  "publiclyAvailable": false,
+  "releaseType": "AFTER_APPROVAL",
+  "phasedRelease": false,
+  "uploadedBuildID": "b8cbac44-8697-464a-b755-c39ff466befc",
+  "screenshotsByLocale": {
+    "ko": 2,
+    "en-US": 1
+  },
+  "whatsNewLocales": [
+    "ko",
+    "en-US"
+  ],
+  "previousApprovedVersion": "1.2.0 (15)",
+  "previousReceipt": "submission-15.json",
+  "localDistributionPackageSHA256": "b54ff451bf08150700e74158607ce6692d1641fa2a2a1504ed94bf36313b2196",
+  "localSourcesZipSHA256": "9b6165b2b7f5d4f04e29661dc766f76ecc70a2e287c8f7952dcaefec4bfd5122",
+  "sourceCommit": "85d83c5bf719f7005842af088b922f140cf3cdd9"
+}

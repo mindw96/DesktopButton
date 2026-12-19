@@ -1,6 +1,8 @@
 # Mac App Store 제출 자료
 
-2026년 12월 18일 02:00 KST에 Folder In Bar 1.2.1 (빌드 16)을 제출했습니다. [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a4312e8b-0101-470c-9532-be3132ee8966)에서 **심사 대기 중**을 확인했습니다. 승인 후 모든 사용자에게 자동 출시하고 기존 평가를 유지하는 설정입니다. [접수 기록](submission-status.json) · [업데이트 내용](next-update.md)
+Folder In Bar 1.3.0 (빌드 17)을 2026년 12월 19일 23:27 KST에 제출하고 [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/e4863c4c-3f6d-402d-9385-c9914e81765f)에서 심사 대기 상태를 확인했습니다. [접수 기록](submission-status.json) · [한·영 업데이트 설명과 심사 메모](next-update.md) · [빌드 및 업로드 방법](BUILDING.md)
+
+1.2.1 (빌드 16)은 2026년 12월 18일 02:00 KST에 심사를 신청했고 이후 승인되어 배포되었습니다. [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a4312e8b-0101-470c-9532-be3132ee8966) · [당시 접수 기록](submission-16.json)
 
 1.2.0 (빌드 15)은 [심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/d1d38939-8288-4b4e-a201-ae920d1211b5)에서 승인됨, 배포 화면에서 배포 준비됨으로 확인했습니다. [당시 접수 기록](submission-15.json)을 보존했습니다.
 
