@@ -44,7 +44,8 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
         store = DesktopStore(defaults: defaults)
         session = MenuSession(store: store)
         session.picker.willPresent = { [weak self] in self?.popover.performClose(nil) }
-        session.picker.didDismiss = { [weak self] in self?.showPopover() }
+        session.reopen = { [weak self] in self?.showPopover() }
+        session.picker.didDismiss = session.reopen
         popoverSize = PopoverSize(defaults: defaults)
         loginItemController = LoginItemController(allowsChanges: allowsSystemServices)
         dockIconController = DockIconController(defaults: defaults)
@@ -141,7 +142,8 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
     }
 
     private func showPopover() {
-        guard let button = statusItem?.button, !session.picker.bringForward(), !popover.isShown else { return }
+        guard let button = statusItem?.button, !store.isChoosingFolder,
+              !session.picker.bringForward(), !popover.isShown else { return }
         fitPopover(to: button.window?.screen)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }

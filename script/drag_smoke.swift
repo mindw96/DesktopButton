@@ -208,11 +208,24 @@ func showTestPanel(_ process: NSRunningApplication, at sourceURL: URL, in app: A
     try require(displays.contains(where: { $0.contains(observed) }), "Test popup remains outside physical displays")
 }
 
-func connectTestFolder(_ folder: URL, source: NSRunningApplication, sourceURL: URL, sourceAX: AXUIElement) throws {
+func connectTestFolder(_ folder: URL, source: NSRunningApplication, sourceURL: URL, sourceAX: AXUIElement,
+                       favorite: Bool = false) throws {
+    let control = favorite ? "desktop.favorite.add" : "desktop.connect"
+    let prompt = favorite ? "즐겨찾기에 추가" : "연결"
+    func pickerButton() -> AXUIElement? {
+        // The favorite picker title and the sidebar action can share its button label.
+        find(contentRoots(sourceAX)) { element in
+            guard value(element, kAXRoleAttribute) as? String == kAXButtonRole,
+                  value(element, kAXIdentifierAttribute) as? String != control else { return false }
+            return [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].contains {
+                value(element, $0) as? String == prompt
+            }
+        }
+    }
     try showTestPanel(source, at: sourceURL, in: sourceAX)
-    try require(until(5) { identified("desktop.connect", in: sourceAX) != nil }, "Connect control missing")
-    try press(identified("desktop.connect", in: sourceAX), "connect test folder")
-    try require(until(5) { labeled("연결", in: sourceAX) != nil }, "Folder picker did not appear")
+    try require(until(5) { identified(control, in: sourceAX) != nil }, "Missing \(control)")
+    try press(identified(control, in: sourceAX), control)
+    try require(until(5) { pickerButton() != nil }, "Folder picker did not appear")
     try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier,
                 "Source app is not frontmost; no path typed")
     try key(5, to: source.processIdentifier, flags: [.maskCommand, .maskShift], system: true)
@@ -242,10 +255,10 @@ func connectTestFolder(_ folder: URL, source: NSRunningApplication, sourceURL: U
     try require(until(7) { labeled(folder.lastPathComponent, in: sourceAX) != nil }, "Picker did not show test directory")
     pumpRunLoop(0.5)
     try require(labeled(folder.lastPathComponent, in: sourceAX) != nil, "Temporary folder changed")
-    guard let connect = labeled("연결", in: sourceAX), value(connect, kAXEnabledAttribute) as? Bool == true
+    guard let connect = pickerButton(), value(connect, kAXEnabledAttribute) as? Bool == true
     else { throw SmokeFailure(description: "Folder confirmation unavailable") }
     try press(connect, "confirm test directory")
-    try require(until(5) { labeled("연결", in: sourceAX) == nil }, "Folder picker did not close")
+    try require(until(5) { pickerButton() == nil }, "Folder picker did not close")
 }
 
 func runDragChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {

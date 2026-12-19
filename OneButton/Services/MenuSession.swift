@@ -8,9 +8,10 @@ final class MenuSession: ObservableObject {
     let photos: PhotoAttachments
     let picker = PhotoPickerPresenter()
     let sharing = FileSharing()
+    var reopen: (() -> Void)?
     @Published var searchVisible = false
     @Published private(set) var filter = FolderFilter()
-    @Published private(set) var shortcutRevision = 0
+    @Published private(set) var navigationRevision = 0
     private var pendingUpdate: Task<Void, Never>?
     private var needsRefresh = false
     private let store: DesktopStore
@@ -39,12 +40,17 @@ final class MenuSession: ObservableObject {
     }
 
     func prepareShortcut(_ value: FolderFilter) {
+        store.returnToPrimary()
+        resetSearch(value)
+    }
+
+    func resetSearch(_ value: FolderFilter = FolderFilter()) {
         pendingUpdate?.cancel()
         pendingUpdate = nil
         needsRefresh = false
         filter = value
         searchVisible = value.isActive
-        shortcutRevision += 1
+        navigationRevision += 1
     }
 
     func choosePhotos(_ category: PhotoCategory) {

@@ -6,6 +6,10 @@ enum DesktopLayout: String {
 
     static let gridColumnCount = 3
 
+    static func sidebarWidth(for width: CGFloat) -> CGFloat {
+        min(184, max(106, floor(width / 3)))
+    }
+
     static func columnCount(for width: CGFloat, iconSize: DesktopIconSize = .medium) -> Int {
         max(1, Int((width - 16) / (iconSize.gridSize + 56)))
     }

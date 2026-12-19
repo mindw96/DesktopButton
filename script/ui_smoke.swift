@@ -439,29 +439,12 @@ func screenshot(_ pid: pid_t, to url: URL) {
     } catch { /* Optional screenshot; assertions do not depend on capture permission. */ }
 }
 
-func closeOpenedFixtureFolder(named name: String) throws {
-    var finder: NSRunningApplication?
-    var finderAX: AXUIElement?
-    try require(until(6) {
-        finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
-        guard let finder else { return false }
-        let application = AXUIElementCreateApplication(finder.processIdentifier)
-        finderAX = application
-        guard let window = elementValue(application, kAXFocusedWindowAttribute) else { return false }
-        return value(window, kAXTitleAttribute) as? String == name
-    }, "NSWorkspace did not open the unique fixture folder in Finder")
-    guard let finder, let finderAX,
-          let window = elementValue(finderAX, kAXFocusedWindowAttribute),
-          value(window, kAXTitleAttribute) as? String == name else {
-        throw SmokeFailure(description: "Finder focus changed; fixture tab was left open")
-    }
-    // Command-W closes only the verified fixture tab, preserving other Finder tabs.
-    try key(13, to: finder.processIdentifier, flags: .maskCommand)
-    try require(until(3) {
-        guard let focused = elementValue(finderAX, kAXFocusedWindowAttribute) else { return true }
-        return value(focused, kAXTitleAttribute) as? String != name
-    }, "The fixture Finder tab did not close")
-    pumpRunLoop(0.5)
+func verifyInPlaceFolder(_ name: String, parent: String, app: AXUIElement) throws {
+    try verifyFolderName(name, in: app)
+    try require(identified("desktop.item.\(name)", in: app) == nil, "Previous folder items remain visible")
+    try press(identified("desktop.up", in: app), "return to fixture parent")
+    try verifyFolderName(parent, in: app)
+    try require(until(4) { identified("desktop.item.\(name)", in: app) != nil }, "Parent listing missing")
 }
 
 func closeOpenedFixtureDocument(_ url: URL) throws {
@@ -661,11 +644,9 @@ final class Smoke {
         print("PASS: automatic refresh after reopening")
 
         try key(36, to: process.processIdentifier)
-        try closeOpenedFixtureFolder(named: openName)
-        try require(until(3) { labeled("문서 2.txt", in: app) == nil }, "Return-open did not close popup")
-        print("PASS: Return opens the fixture folder in Finder")
+        try verifyInPlaceFolder(openName, parent: fixture.lastPathComponent, app: app)
+        print("PASS: Return browses a folder in the popup and Up restores the parent")
 
-        try openMenu(app)
         do {
             try verifyLayout(grid: false, itemNames: layoutNames, in: app)
         } catch {
@@ -675,17 +656,16 @@ final class Smoke {
         try press(identified("desktop.view.grid", in: app), "icon view")
         try verifyLayout(grid: true, itemNames: layoutNames, columns: 3, in: app)
         screenshot(process.processIdentifier, to: artifacts.appendingPathComponent("native-grid.png"))
-        // The previous Return opened item 0; down/right/left must select item 3 in the grid.
+        try press(identified("desktop.item.\(openName)", in: app), "select first item for keyboard navigation")
+        // From item 0, down/right/left must select item 3 in the grid.
         for arrow: CGKeyCode in [125, 124, 123] {
             try key(arrow, to: process.processIdentifier)
             pumpRunLoop(0.15)
         }
         try key(36, to: process.processIdentifier)
-        try closeOpenedFixtureFolder(named: gridNames[2])
-        try require(until(3) { labeled("문서 2.txt", in: app) == nil }, "Grid Return-open did not close popup")
+        try verifyInPlaceFolder(gridNames[2], parent: fixture.lastPathComponent, app: app)
         print("PASS: list-to-grid, three-column tile geometry, grid arrows and Return")
 
-        try openMenu(app)
         try require(until(5) { identified("desktop.resize", in: app) != nil }, "Resize grip did not appear")
         try resizePopup(by: CGSize(width: 160, height: 100), in: app, pid: process.processIdentifier)
         try verifyLayout(grid: true, itemNames: layoutNames, columns: 4, in: app)
@@ -720,10 +700,8 @@ final class Smoke {
         try require(until(4) { identified("desktop.item.\(openName)", in: app) != nil }, "Popup unavailable after hiding the Dock icon")
         print("PASS: Dock preference survives restart, disabling it restores accessory policy and removes the icon")
         try doubleClickObserved(identified("desktop.item.\(openName)", in: app)!)
-        try closeOpenedFixtureFolder(named: openName)
-        try require(until(3) { labeled("문서 2.txt", in: app) == nil }, "Double-click did not close popup")
-        print("PASS: double-click grid icon opens the fixture folder in Finder")
-        try openMenu(app)
+        try verifyInPlaceFolder(openName, parent: fixture.lastPathComponent, app: app)
+        print("PASS: double-click grid icon browses the fixture folder in place")
         try require(until(5) { identified("desktop.item.\(documentURL.lastPathComponent)", in: app) != nil }, "Document row missing")
         try doubleClickObserved(identified("desktop.item.\(documentURL.lastPathComponent)", in: app)!)
         try closeOpenedFixtureDocument(documentURL)
@@ -733,9 +711,10 @@ final class Smoke {
         try press(identified("desktop.view.list", in: app), "list view")
         try verifyLayout(grid: false, itemNames: layoutNames, in: app)
         try doubleClickObserved(identified("desktop.item.\(openName)", in: app)!)
-        try closeOpenedFixtureFolder(named: openName)
-        try require(until(3) { labeled("문서 2.txt", in: app) == nil }, "List double-click did not close popup")
-        print("PASS: grid-to-list restores the vertical layout and double-click opening")
+        try verifyInPlaceFolder(openName, parent: fixture.lastPathComponent, app: app)
+        try key(53, to: process.processIdentifier)
+        try require(until(3) { labeled("문서 2.txt", in: app) == nil }, "Popup did not close after Esc")
+        print("PASS: grid-to-list restores the vertical layout and double-click browsing")
 
         let fullscreenURL = root.appendingPathComponent("build/Build/Products/Debug/OneButtonFullscreenFixture.app")
         if FileManager.default.fileExists(atPath: fullscreenURL.path) {

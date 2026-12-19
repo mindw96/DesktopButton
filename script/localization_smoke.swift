@@ -102,7 +102,23 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         try showTestPanel(process, at: sourceURL, in: app)
         try expect("0 items", "0개 항목")
         try verifyFolderName(folder.lastPathComponent, in: app)
+        try require(until(4) { identified("desktop.path.more", in: app) != nil }, "Missing path menu")
+        if let path = identified("desktop.path.more", in: app) {
+            let labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXHelpAttribute]
+                .compactMap { value(path, $0) as? String }
+            try require(labels.contains(text("Folder Path", "폴더 경로")), "Unexpected path menu labels: \(labels)")
+        }
+        try require(identified("desktop.path.0", in: app) != nil, "Missing connected folder in path bar")
         try expect("Change Folder…", "폴더 변경…")
+        try expect("Show Sidebar", "사이드바 보기")
+        try press(identified("desktop.sidebar", in: app), "show localized sidebar")
+        try expect("Hide Sidebar", "사이드바 가리기")
+        try expect("Main Folder", "기본 폴더")
+        try expect("Favorites", "즐겨찾기")
+        try expect("Add to Favorites", "즐겨찾기에 추가")
+        try expect("Enclosing Folder", "상위 폴더")
+        try press(identified("desktop.sidebar", in: app), "hide localized sidebar")
+        print("PASS \(language): sidebar, favorite and folder navigation labels")
         try expect("Search", "검색")
         try press(identified("desktop.search", in: app), "localized search")
         for pair in [("All", "전체"), ("Images", "이미지"), ("Folders", "폴더"), ("Today", "오늘"), ("Done", "완료")] {

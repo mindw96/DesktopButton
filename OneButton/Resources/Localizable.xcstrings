@@ -99,6 +99,22 @@
         }
       }
     },
+    "Add to Favorites": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to Favorites"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "즐겨찾기에 추가"
+          }
+        }
+      }
+    },
     "Add to Selection": {
       "localizations": {
         "en": {
@@ -143,6 +159,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "모든 사진…"
+          }
+        }
+      }
+    },
+    "Allow Access": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Access"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "접근 허용"
+          }
+        }
+      }
+    },
+    "Allow access to “%@” until you quit the app. Your main folder and favorites will stay the same.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow access to “%@” until you quit the app. Your main folder and favorites will stay the same."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱을 종료할 때까지 ‘%@’ 폴더에 접근하도록 허용합니다. 기본 폴더와 즐겨찾기는 그대로 유지됩니다."
           }
         }
       }
@@ -259,6 +307,38 @@
         }
       }
     },
+    "Back": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "뒤로"
+          }
+        }
+      }
+    },
+    "Back (⌘[)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back (⌘[)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "뒤로 (⌘[)"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "en": {
@@ -303,6 +383,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "폴더 변경…"
+          }
+        }
+      }
+    },
+    "Change Main Folder…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Main Folder…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 폴더 변경…"
           }
         }
       }
@@ -435,18 +531,50 @@
         }
       }
     },
-    "Click once to select, or double-click to open in Finder.": {
+    "Click once to select, or double-click to browse this folder.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Click once to select, or double-click to open in Finder."
+            "value": "Click once to select, or double-click to browse this folder."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "한 번 클릭하여 선택, 더블클릭하여 Finder에서 열기"
+            "value": "한 번 클릭하면 선택하고, 더블클릭하면 이 폴더 안으로 이동합니다."
+          }
+        }
+      }
+    },
+    "Collapse %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 접기"
+          }
+        }
+      }
+    },
+    "Collapse Folders": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse Folders"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더 접기"
           }
         }
       }
@@ -607,6 +735,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "‘%@’ 파일을 열지 못했습니다.\n%@"
+          }
+        }
+      }
+    },
+    "Could not read saved favorites.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read saved favorites."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장된 즐겨찾기를 읽지 못했습니다."
           }
         }
       }
@@ -835,6 +979,86 @@
         }
       }
     },
+    "Enclosing Folder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enclosing Folder"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상위 폴더"
+          }
+        }
+      }
+    },
+    "Enclosing Folder (⌘↑)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enclosing Folder (⌘↑)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상위 폴더 (⌘↑)"
+          }
+        }
+      }
+    },
+    "Expand %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 펼치기"
+          }
+        }
+      }
+    },
+    "Expand Folders": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand Folders"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더 펼치기"
+          }
+        }
+      }
+    },
+    "Favorites": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorites"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "즐겨찾기"
+          }
+        }
+      }
+    },
     "Folder In Bar %@ Update Available": {
       "localizations": {
         "en": {
@@ -899,6 +1123,38 @@
         }
       }
     },
+    "Folder Path": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder Path"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더 경로"
+          }
+        }
+      }
+    },
+    "Folder Unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder Unavailable"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더 사용 불가"
+          }
+        }
+      }
+    },
     "Folders": {
       "localizations": {
         "en": {
@@ -911,6 +1167,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "폴더"
+          }
+        }
+      }
+    },
+    "Forward": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앞으로"
+          }
+        }
+      }
+    },
+    "Forward (⌘])": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward (⌘])"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앞으로 (⌘])"
           }
         }
       }
@@ -943,6 +1231,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "도움말 및 문의"
+          }
+        }
+      }
+    },
+    "Hide Sidebar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Sidebar"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사이드바 가리기"
           }
         }
       }
@@ -1139,6 +1443,22 @@
         }
       }
     },
+    "Main Folder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main Folder"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 폴더"
+          }
+        }
+      }
+    },
     "Medium": {
       "localizations": {
         "en": {
@@ -1251,6 +1571,22 @@
         }
       }
     },
+    "No Subfolders": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Subfolders"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "하위 폴더 없음"
+          }
+        }
+      }
+    },
     "No matching files.": {
       "localizations": {
         "en": {
@@ -1295,6 +1631,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "열기"
+          }
+        }
+      }
+    },
+    "Open Enclosing Folder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Enclosing Folder"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상위 폴더 열기"
           }
         }
       }
@@ -1487,6 +1839,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "첨부 모음에서 %@ 빼기"
+          }
+        }
+      }
+    },
+    "Remove from Favorites": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from Favorites"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "즐겨찾기에서 제거"
           }
         }
       }
@@ -1811,6 +2179,22 @@
         }
       }
     },
+    "Show Sidebar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Sidebar"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사이드바 보기"
+          }
+        }
+      }
+    },
     "Show in Finder": {
       "localizations": {
         "en": {
@@ -1967,6 +2351,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "폴더에 표시할 파일이 없어요."
+          }
+        }
+      }
+    },
+    "This folder is already connected as the main folder.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This folder is already connected as the main folder."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 기본 폴더로 연결된 폴더입니다."
           }
         }
       }

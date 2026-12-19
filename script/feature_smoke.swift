@@ -1,9 +1,217 @@
-// Run via feature_smoke.sh. Only a generated photo, an isolated sandbox, and temporary files are used.
-func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
+// Run via feature_smoke.sh with an isolated sandbox and temporary fixtures.
+func requireFeatureTestApp(_ sourceURL: URL) throws {
     try require(AXIsProcessTrusted(), "Accessibility permission unavailable")
     try require(NSWorkspace.shared.frontmostApplication?.bundleIdentifier != "com.apple.loginwindow", "Mac locked")
     try requireStoreTestApp(sourceURL)
     try require(Bundle(url: sourceURL)?.bundleIdentifier == "com.onebutton.desktop.dragtest", "Use an isolated .dragtest bundle")
+}
+
+func runFolderChecks(root: URL, sourceURL: URL) throws {
+    try requireFeatureTestApp(sourceURL)
+    let files = FileManager.default
+    let fixture = files.temporaryDirectory.appendingPathComponent("Folder-Test-\(UUID())", isDirectory: true)
+    try files.createDirectory(at: fixture, withIntermediateDirectories: false)
+    defer { try? files.removeItem(at: fixture) }
+    let suffix = UUID().uuidString.prefix(6)
+    let primary = fixture.appendingPathComponent("Projects-\(suffix)", isDirectory: true)
+    let child = primary.appendingPathComponent("Reports", isDirectory: true)
+    let nested = child.appendingPathComponent("Drafts", isDirectory: true)
+    let favorite = fixture.appendingPathComponent("Reference-\(suffix)", isDirectory: true)
+    try files.createDirectory(at: nested, withIntermediateDirectories: true)
+    try files.createDirectory(at: favorite, withIntermediateDirectories: false)
+    let archive = child.appendingPathComponent("Archive", isDirectory: true)
+    try files.createDirectory(at: archive, withIntermediateDirectories: false)
+    try Data("Archive".utf8).write(to: archive.appendingPathComponent("old.txt"))
+    let documents = ["Agenda.pdf", "Budget.xlsx", "Notes.txt", "Schedule.pdf"]
+    for name in documents { try Data("Sample".utf8).write(to: child.appendingPathComponent(name)) }
+    try Data("Draft".utf8).write(to: nested.appendingPathComponent("draft.txt"))
+    try Data("Reference".utf8).write(to: favorite.appendingPathComponent("reference.txt"))
+    try files.createDirectory(at: root, withIntermediateDirectories: true)
+
+    var process = try launchDragApp(sourceURL, arguments: ["--ui-testing", "--reset-test-state"])
+    defer { if !process.isTerminated { stopDragApp(process) } }
+    var app = AXUIElementCreateApplication(process.processIdentifier)
+    @discardableResult
+    func checkFolder(_ folder: URL, containing name: String) throws -> AXUIElement {
+        let id = "desktop.item." + name
+        guard until(6, { identified(id, in: app) != nil }), let item = identified(id, in: app) else {
+            screenshot(process.processIdentifier, to: root.appendingPathComponent("folder-failure.png"))
+            throw SmokeFailure(description: "Expected \(name) in \(folder.lastPathComponent)")
+        }
+        try verifyFolderName(folder.lastPathComponent, in: app)
+        return item
+    }
+    func checkPath(_ folders: [URL]) throws {
+        for (depth, folder) in folders.enumerated() {
+            let id = "desktop.path.\(depth)"
+            try require(until(4) {
+                guard let segment = identified(id, in: app) else { return false }
+                return [kAXTitleAttribute, kAXValueAttribute, kAXDescriptionAttribute].contains {
+                    (value(segment, $0) as? String)?.contains(folder.lastPathComponent) == true
+                }
+            }, "Expected \(folder.lastPathComponent) at \(id)")
+        }
+        try require(until(3) { identified("desktop.path.\(folders.count)", in: app) == nil },
+                    "Path still contains a previous descendant")
+    }
+    func showSidebar() throws {
+        if identified("desktop.primary", in: app) == nil {
+            try press(identified("desktop.sidebar", in: app), "show sidebar")
+        }
+        try require(until(5) { identified("desktop.primary", in: app) != nil }, "Missing primary folder in sidebar")
+    }
+
+    try connectTestFolder(primary, source: process, sourceURL: sourceURL, sourceAX: app)
+    try showTestPanel(process, at: sourceURL, in: app)
+    let reports = try checkFolder(primary, containing: child.lastPathComponent)
+    try require(identified("desktop.primary", in: app) == nil, "Fresh sidebar should be hidden")
+    try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == process.processIdentifier,
+                "Folder test app lost focus before double-click")
+    try doubleClickObserved(reports)
+    let drafts = try checkFolder(child, containing: nested.lastPathComponent)
+    screenshot(process.processIdentifier, to: root.appendingPathComponent("folder-child.png"))
+    try press(drafts, "select nested folder")
+    try key(36, to: process.processIdentifier)
+    try checkFolder(nested, containing: "draft.txt")
+    try checkPath([primary, child, nested])
+    try press(identified("desktop.path.more", in: app), "show the earlier folders in the long path")
+    try require(until(4) { labeled(fixture.lastPathComponent, in: app) != nil }, "Fixture ancestor missing from path menu")
+    try press(labeled(fixture.lastPathComponent, in: app), "open the fixture from the path menu")
+    try require(until(6) { labeled("접근 허용", in: app) != nil &&
+        labeled(fixture.lastPathComponent, in: app) != nil }, "The path menu targeted the wrong ancestor")
+    try press(labeled("취소", in: app), "cancel parent access from path menu")
+    try checkFolder(nested, containing: "draft.txt")
+    try checkPath([primary, child, nested])
+    print("PASS: the long path menu targets the requested parent, Cancel preserves the nested location")
+    try press(identified("desktop.path.0", in: app), "jump two levels to the connected folder")
+    try checkFolder(primary, containing: child.lastPathComponent)
+    try checkPath([primary])
+    try press(identified("desktop.back", in: app), "back after path jump")
+    try checkFolder(nested, containing: "draft.txt")
+    try checkPath([primary, child, nested])
+    print("PASS: path bar jumps to the connected folder and Back restores the full nested path")
+    try press(identified("desktop.back", in: app), "back")
+    try checkFolder(child, containing: nested.lastPathComponent)
+    try press(identified("desktop.forward", in: app), "forward")
+    try checkFolder(nested, containing: "draft.txt")
+    try press(identified("desktop.up", in: app), "up")
+    try checkFolder(child, containing: nested.lastPathComponent)
+    print("PASS: double-click and Return navigate in place, Back, Forward and Up restore the expected contents")
+
+    try key(33, to: process.processIdentifier, flags: .maskCommand) // ⌘[
+    try checkFolder(nested, containing: "draft.txt")
+    try key(30, to: process.processIdentifier, flags: .maskCommand) // ⌘]
+    try checkFolder(child, containing: nested.lastPathComponent)
+    try key(126, to: process.processIdentifier, flags: .maskCommand)
+    try checkFolder(primary, containing: child.lastPathComponent)
+    try key(1, to: process.processIdentifier, flags: [.maskControl, .maskCommand])
+    try require(until(4) { identified("desktop.primary", in: app) != nil }, "Keyboard shortcut did not show sidebar")
+    print("PASS: keyboard navigation and sidebar shortcuts")
+
+    try connectTestFolder(favorite, source: process, sourceURL: sourceURL, sourceAX: app, favorite: true)
+    try checkFolder(favorite, containing: "reference.txt")
+    try checkPath([favorite])
+    try showSidebar()
+    screenshot(process.processIdentifier, to: root.appendingPathComponent("folder-sidebar.png"))
+    try press(identified("desktop.primary", in: app), "switch to primary")
+    try checkFolder(primary, containing: child.lastPathComponent)
+    print("PASS: adding an independent favorite reopens the popover there and keeps the primary folder")
+
+    func sidebarPress(_ suffix: String) throws {
+        let id = "desktop." + suffix
+        try require(until(4) { identified(id, in: app) != nil }, "Missing " + id)
+        try press(identified(id, in: app), id)
+    }
+    try sidebarPress("disclosure.Reports")
+    try require(until(4) { identified("desktop.child.Drafts", in: app) != nil }, "Missing disclosed subfolder")
+    try verifyFolderName(primary.lastPathComponent, in: app)
+    try sidebarPress("child.Drafts")
+    try checkFolder(nested, containing: "draft.txt")
+    try sidebarPress("child.Archive")
+    try checkFolder(archive, containing: "old.txt")
+    let added = child.appendingPathComponent("Added", isDirectory: true)
+    try files.createDirectory(at: added, withIntermediateDirectories: false)
+    try sidebarPress("child.Reports")
+    try checkFolder(child, containing: "Added")
+    try require(until(4) { identified("desktop.child.Added", in: app) != nil },
+                "An expanded branch did not pick up a new folder on entry")
+    try files.removeItem(at: added)
+    try sidebarPress("refresh")
+    try require(until(4) { identified("desktop.child.Added", in: app) == nil &&
+        identified("desktop.child.Archive", in: app) != nil }, "Refresh left stale branch contents")
+    try checkFolder(child, containing: "Notes.txt")
+    try sidebarPress("view.grid")
+    let sorted = (documents + ["Archive", "Drafts"]).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    try verifyLayout(grid: true, itemNames: sorted, columns: 2, in: app)
+    try sidebarPress("sidebar")
+    try verifyLayout(grid: true, itemNames: sorted, columns: 3, in: app)
+    try showSidebar()
+    try verifyLayout(grid: true, itemNames: sorted, columns: 2, in: app)
+    _ = try resizePopup(by: CGSize(width: 210, height: 40), in: app, pid: process.processIdentifier)
+    try verifyLayout(grid: true, itemNames: sorted, columns: 3, in: app)
+    screenshot(process.processIdentifier, to: root.appendingPathComponent("folder-tree.png"))
+    try sidebarPress("child.Drafts")
+    try checkFolder(nested, containing: "draft.txt")
+    try checkPath([primary, child, nested])
+    screenshot(process.processIdentifier, to: root.appendingPathComponent("folder-path.png"))
+    try press(identified("desktop.path.1", in: app), "jump to Reports using its path segment")
+    try checkFolder(child, containing: "Notes.txt")
+    try checkPath([primary, child])
+    print("PASS: the path follows sidebar navigation and opens an intermediate folder in grid view")
+    try sidebarPress("disclosure.Reports")
+    try require(until(4) { identified("desktop.child.Drafts", in: app) == nil }, "Branch did not collapse")
+    try verifyFolderName(child.lastPathComponent, in: app)
+    print("PASS: in-place disclosure, direct sibling switch, grid reflow with sidebar, resize and collapse")
+
+    stopDragApp(process)
+    try require(until(8) { process.isTerminated }, "Previous folder test session did not exit")
+    try requireStoreTestApp(sourceURL)
+    process = try launchDragApp(sourceURL, arguments: ["--ui-testing"])
+    app = AXUIElementCreateApplication(process.processIdentifier)
+    try showTestPanel(process, at: sourceURL, in: app)
+    try checkFolder(primary, containing: child.lastPathComponent)
+    try require(until(4) { identified("desktop.primary", in: app) != nil }, "Sidebar visibility was not restored")
+    try press(identified("desktop.favorite." + favorite.lastPathComponent, in: app), "open saved favorite")
+    try checkFolder(favorite, containing: "reference.txt")
+    print("PASS: relaunch restores both bookmarks and the sidebar opens the saved favorite")
+    guard let saved = identified("desktop.favorite." + favorite.lastPathComponent, in: app) else {
+        throw SmokeFailure(description: "Saved favorite disappeared")
+    }
+    try clickObserved(saved, flags: .maskControl)
+    try require(until(4) { labeled("즐겨찾기에서 제거", in: app) != nil }, "Favorite removal action missing")
+    try press(labeled("즐겨찾기에서 제거", in: app), "remove only the shortcut")
+    try checkFolder(primary, containing: child.lastPathComponent)
+    try require(until(4) { identified("desktop.favorite." + favorite.lastPathComponent, in: app) == nil },
+                "Removed favorite is still visible")
+    try require(try Data(contentsOf: favorite.appendingPathComponent("reference.txt")) == Data("Reference".utf8),
+                "Removing the favorite changed a file")
+    print("PASS: removing the active favorite returns to the main folder and preserves the file")
+
+    func openParentPanel() throws {
+        try sidebarPress("path.-1")
+        try require(until(6) { labeled("접근 허용", in: app) != nil &&
+            labeled(fixture.lastPathComponent, in: app) != nil }, "Parent picker did not target the fixture")
+    }
+    try openParentPanel()
+    try press(labeled("취소", in: app), "cancel access to the fixture parent")
+    try checkFolder(primary, containing: child.lastPathComponent)
+    try checkPath([primary])
+    try openParentPanel()
+    try press(labeled("접근 허용", in: app), "grant session-only access to the fixture")
+    try checkFolder(fixture, containing: primary.lastPathComponent)
+    try require(identified("desktop.favorite." + fixture.lastPathComponent, in: app) == nil,
+                "Parent navigation added a favorite")
+    try sidebarPress("back")
+    try checkFolder(primary, containing: child.lastPathComponent)
+    try sidebarPress("path.-1")
+    try checkFolder(fixture, containing: favorite.lastPathComponent)
+    try sidebarPress("primary")
+    try checkFolder(primary, containing: child.lastPathComponent)
+    print("PASS: cancel preserves location, confirmed parent access is reusable without changing the main folder or favorites")
+}
+
+func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
+    try requireFeatureTestApp(sourceURL)
     try requireSandboxed(receiverURL, readOnly: true)
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Folder-Test-\(UUID())", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -252,9 +460,16 @@ func checkSystemPicker(_ url: URL) throws {
 
 setbuf(stdout, nil)
 do {
-    try require([4, 5].contains(CommandLine.arguments.count), "usage: feature_smoke.sh RESULT_DIRECTORY TEST_APP RECEIVER [--check-photo-window]")
-    let args = CommandLine.arguments.map { URL(fileURLWithPath: $0) }
-    try runFeatureChecks(root: args[1], sourceURL: args[2], receiverURL: args[3])
+    let args = CommandLine.arguments
+    try require(args.count == 4 || (args.count == 5 && args[3] != "--check-folders" && args[4] == "--check-photo-window"),
+                "usage: feature_smoke.sh RESULT_DIRECTORY TEST_APP ( --check-folders | RECEIVER [--check-photo-window] )")
+    let root = URL(fileURLWithPath: args[1])
+    let sourceURL = URL(fileURLWithPath: args[2])
+    if args[3] == "--check-folders" {
+        try runFolderChecks(root: root, sourceURL: sourceURL)
+    } else {
+        try runFeatureChecks(root: root, sourceURL: sourceURL, receiverURL: URL(fileURLWithPath: args[3]))
+    }
 } catch {
     fputs("FAIL: \(error)\n", stderr)
     exit(1)

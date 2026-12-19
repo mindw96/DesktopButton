@@ -25,6 +25,7 @@ struct DesktopMenuView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @AppStorage private var layout: DesktopLayout
     @AppStorage private var iconSize: DesktopIconSize
+    @AppStorage private var showsSidebar: Bool
 
     #if APP_STORE
     init(store: DesktopStore, session: MenuSession, loginItemController: LoginItemController,
@@ -38,6 +39,7 @@ struct DesktopMenuView: View {
         self.dockIconController = dockIconController
         self.popoverSize = popoverSize
         self.dismiss = dismiss
+        _showsSidebar = AppStorage(wrappedValue: false, "folderSidebarVisible", store: defaults)
         _layout = AppStorage(wrappedValue: .list, "desktopLayout", store: defaults)
         _iconSize = AppStorage(wrappedValue: .medium, "desktopIconSize", store: defaults)
     }
@@ -54,6 +56,7 @@ struct DesktopMenuView: View {
         self.dockIconController = dockIconController
         self.popoverSize = popoverSize
         self.dismiss = dismiss
+        _showsSidebar = AppStorage(wrappedValue: false, "folderSidebarVisible", store: defaults)
         _layout = AppStorage(wrappedValue: .list, "desktopLayout", store: defaults)
         _iconSize = AppStorage(wrappedValue: .medium, "desktopIconSize", store: defaults)
     }
@@ -73,8 +76,20 @@ struct DesktopMenuView: View {
                     errorBanner(message)
                     Divider()
                 }
-                content
+                HStack(spacing: 0) {
+                    if sidebarWidth > 0 {
+                        FolderSidebar(store: store, navigate: navigate, add: addFavorite, remove: removeFavorite)
+                            .frame(width: sidebarWidth)
+                        Divider()
+                    }
+                    content.id(store.folderURL)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
+                if !compactPath, store.folderURL != nil {
+                    pathBar
+                    Divider()
+                }
                 if !photos.entries.isEmpty {
                     AttachmentTray(photos: photos, files: selectedItems, canExport: canExport,
                                    removeFile: { select($0, modifiers: .command) },
@@ -101,9 +116,11 @@ struct DesktopMenuView: View {
             }
         }
         .onExitCommand(perform: escape)
-        .onChange(of: session.shortcutRevision) { _ in
+        .onChange(of: session.navigationRevision) { _ in
             initialLead = nil
             pendingTrash = []
+            spokenFile = nil
+            marqueeRect = nil
             selection = DesktopSelection()
             searching = false
         }
@@ -138,11 +155,24 @@ struct DesktopMenuView: View {
 
     private var header: some View {
         // Keep the file viewport usable when search and attachments share a short panel.
-        let compact = popoverSize.size.height < 360 || popoverSize.size.width >= 480
+        let showNavigation = store.hasConnection && (showsSidebar || store.canGoBack || store.canGoForward
+            || !store.location.path.isEmpty || store.location.favoriteID != nil)
+        let compact = popoverSize.size.width >= 480 || (popoverSize.size.height < 360 && !showNavigation)
         let rows = compact ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 6))
         return rows {
             HStack(spacing: 5) {
-                if !compact || popoverSize.size.width >= 360 {
+                if store.hasConnection {
+                    Button { showsSidebar.toggle() } label: {
+                        Image(systemName: "sidebar.left")
+                            .foregroundStyle(showsSidebar ? Color.accentColor : .primary)
+                            .frame(width: 22, height: 24)
+                    }
+                    .buttonStyle(.borderless)
+                    .keyboardShortcut("s", modifiers: [.control, .command])
+                    .help(showsSidebar ? Text("Hide Sidebar") : Text("Show Sidebar"))
+                    .accessibilityLabel(showsSidebar ? Text("Hide Sidebar") : Text("Show Sidebar"))
+                    .accessibilityIdentifier("desktop.sidebar")
+                } else if !compact || popoverSize.size.width >= 360 {
                     Image(systemName: "folder")
                         .font(.title3)
                         .foregroundStyle(.tint)
@@ -181,6 +211,10 @@ struct DesktopMenuView: View {
                 settingsMenu
             }
             HStack(spacing: 5) {
+                if showNavigation {
+                    navigationButtons
+                    if !compact { Spacer(minLength: 0) }
+                }
                 Picker("View", selection: $layout) {
                     Image(systemName: "list.bullet")
                         .accessibilityLabel("List View")
@@ -204,7 +238,38 @@ struct DesktopMenuView: View {
             }
         }
         .padding(.horizontal, compact ? 8 : 12)
-        .padding(.vertical, compact ? 6 : 9)
+        .padding(.vertical, popoverSize.size.height < 360 && showNavigation ? 3 : (compact ? 6 : 9))
+    }
+
+    private var navigationButtons: some View {
+        HStack(spacing: 2) {
+            Button { navigate(.back) } label: { Image(systemName: "chevron.left").frame(width: 22, height: 24) }
+                .keyboardShortcut("[", modifiers: .command)
+                .disabled(!store.canGoBack)
+                .accessibilityLabel("Back")
+                .accessibilityIdentifier("desktop.back")
+                .help("Back (⌘[)")
+            Button { navigate(.forward) } label: { Image(systemName: "chevron.right").frame(width: 22, height: 24) }
+                .keyboardShortcut("]", modifiers: .command)
+                .disabled(!store.canGoForward)
+                .accessibilityLabel("Forward")
+                .accessibilityIdentifier("desktop.forward")
+                .help("Forward (⌘])")
+            let parent = store.folderURL.flatMap(FolderPathBar.parent(of:))
+            Button {
+                if !store.location.path.isEmpty { navigate(.ancestor(store.location.path.count - 1)) }
+                else if let parent { navigate(.enclosing(parent)) }
+            } label: {
+                Image(systemName: "arrow.up").frame(width: 22, height: 24)
+            }
+            .keyboardShortcut(.upArrow, modifiers: .command)
+            .disabled(store.location.path.isEmpty && parent == nil)
+            .accessibilityLabel("Enclosing Folder")
+            .accessibilityIdentifier("desktop.up")
+            .help("Enclosing Folder (⌘↑)")
+        }
+        .disabled(!store.canNavigate || marqueeRect != nil)
+        .buttonStyle(.borderless)
     }
 
     private var fileActions: some View {
@@ -218,7 +283,7 @@ struct DesktopMenuView: View {
                     .keyboardShortcut(.delete, modifiers: .command)
                     .disabled(selection.ids.isEmpty || !canInteract || searching)
             }
-            sortMenu
+            sortMenu.disabled(store.isNavigating)
             Button {
                 Task { await store.refresh() }
             } label: {
@@ -388,8 +453,13 @@ struct DesktopMenuView: View {
         }
     }
 
+    private var sidebarWidth: CGFloat {
+        showsSidebar && store.hasConnection ? DesktopLayout.sidebarWidth(for: popoverSize.size.width) : 0
+    }
+
     private var gridColumnCount: Int {
-        DesktopLayout.columnCount(for: popoverSize.size.width, iconSize: iconSize)
+        let width = popoverSize.size.width - sidebarWidth - (sidebarWidth > 0 ? 1 : 0)
+        return DesktopLayout.columnCount(for: width, iconSize: iconSize)
     }
 
     private var fileLayout: DesktopMarqueeLayout {
@@ -397,7 +467,7 @@ struct DesktopMenuView: View {
     }
 
     private var canInteract: Bool {
-        store.openingURL == nil && !store.isChoosingFolder && !store.isTrashing
+        store.canNavigate
             && !store.isFilteringDates && session.filter == store.filter
     }
 
@@ -477,7 +547,7 @@ struct DesktopMenuView: View {
         .accessibilityLabel(item.name)
         .accessibilityFocused($spokenFile, equals: item.selectionKey)
         .accessibilityHint(item.isDirectory
-                           ? String(localized: "Click once to select, or double-click to open in Finder.")
+                           ? String(localized: "Click once to select, or double-click to browse this folder.")
                            : String(localized: "Click once to select, double-click to open, or drag to another app to attach."))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction(named: "Open") { open(item) }
@@ -571,12 +641,26 @@ struct DesktopMenuView: View {
                                   includePhotos: !photos.entries.isEmpty)
     }
 
+    private var compactPath: Bool {
+        popoverSize.size.height < 340 && (store.errorMessage != nil || (session.searchVisible && !photos.entries.isEmpty))
+    }
+
+    @ViewBuilder private var pathBar: some View {
+        if let folder = store.folderURL {
+            FolderPathBar(folder: folder, depth: store.location.path.count, width: popoverSize.size.width,
+                          compact: compactPath, navigate: navigate)
+                .id(folder)
+                .disabled(!store.canNavigate || marqueeRect != nil)
+        }
+    }
+
     private var footer: some View {
         HStack(spacing: 6) {
             if popoverSize.resizesFromLeadingEdge { resizeHandle }
             if store.hasConnection {
-                let folderAction = store.folderURL == nil
-                    ? String(localized: "Reconnect Folder…") : String(localized: "Change Folder…")
+                let folderAction = !store.favorites.isEmpty || store.location != FolderLocation()
+                    ? String(localized: "Change Main Folder…")
+                    : (store.folderURL == nil ? String(localized: "Reconnect Folder…") : String(localized: "Change Folder…"))
                 Button(action: chooseFolder) {
                     ViewThatFits(in: .horizontal) {
                         Text(folderAction).fixedSize()
@@ -589,6 +673,7 @@ struct DesktopMenuView: View {
                     .accessibilityIdentifier("desktop.reconnect")
             }
             Spacer(minLength: 0)
+            if compactPath { pathBar }
             PhotoSourceMenu(choose: session.choosePhotos)
                 .disabled(!canInteract)
             SystemShareButton(enabled: canExport,
@@ -751,10 +836,48 @@ struct DesktopMenuView: View {
 
     private func chooseFolder() {
         dismiss()
-        Task { await store.chooseFolder() }
+        Task {
+            if await store.chooseFolder() { session.resetSearch() }
+        }
+    }
+
+    private func addFavorite() {
+        guard store.canNavigate else { return }
+        dismiss()
+        Task {
+            if await store.chooseFavorite() { session.resetSearch() }
+            session.reopen?()
+        }
+    }
+
+    private func removeFavorite(_ id: String) {
+        Task {
+            if await store.removeFavorite(id: id) { session.resetSearch() }
+        }
+    }
+
+    private func navigate(_ destination: FolderDestination) {
+        guard pendingTrash.isEmpty, marqueeRect == nil else { return }
+        Task {
+            var reopen = false
+            let moved = await store.navigate(destination) {
+                reopen = true
+                dismiss()
+            }
+            if moved {
+                session.resetSearch()
+                filesAreFocused = true
+            }
+            if reopen { session.reopen?() }
+        }
     }
 
     private func open(_ item: DesktopItem) {
+        guard canInteract else { return }
+        if item.isDirectory {
+            navigate(.child(item))
+            return
+        }
         Task {
             if await store.open(item) { dismiss() }
         }
@@ -830,7 +953,7 @@ private struct DesktopItemRow: View {
             if isOpening {
                 ProgressView().controlSize(.small)
             } else if item.isDirectory {
-                Image(systemName: "arrow.up.forward")
+                Image(systemName: "chevron.right")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)

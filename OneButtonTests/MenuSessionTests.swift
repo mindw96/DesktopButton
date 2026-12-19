@@ -7,6 +7,11 @@ import XCTest
 @MainActor
 final class MenuSessionTests: XCTestCase {
     func testCompactPanelKeepsShareInsideBoundsAcrossSystemAppearances() async throws {
+        try await checkCompactPanel(sidebar: false)
+        try await checkCompactPanel(sidebar: true)
+    }
+
+    private func checkCompactPanel(sidebar: Bool) async throws {
         let (store, session, image) = try await fixture()
         try await session.photos.addFixture(image)
         defer { session.photos.clear() }
@@ -14,6 +19,7 @@ final class MenuSessionTests: XCTestCase {
         let suite = "compact-menu-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(sidebar, forKey: "folderSidebarVisible")
         let size = PopoverSize(defaults: defaults)
         size.resize(to: PopoverSize.minimumSize)
         let menu = DesktopMenuView(store: store, session: session,
