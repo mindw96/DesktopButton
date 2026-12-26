@@ -19,7 +19,9 @@ if (( major < 27 || (major == 27 && minor < 3) )); then
 fi
 
 # XCTest launches the app. Keep its sandbox separate from the installed app.
+# Link tests to the host executable so Xcode can't pick the Store app's same-named debug dylib.
 xcodebuild "${options[@]}" -scheme OneButton -configuration Debug \
+    ENABLE_DEBUG_DYLIB=NO \
     'PRODUCT_BUNDLE_IDENTIFIER=com.onebutton.desktop.check.$(TARGET_NAME:rfc1034identifier)' \
     -only-testing:OneButtonTests test
 

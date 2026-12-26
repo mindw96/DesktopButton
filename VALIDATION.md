@@ -10,7 +10,7 @@
 - `build/AppStore/FolderInBar-1.4.0-19.xcarchive`와 `build/AppStore/export-19/Folder In Bar.pkg`에서 추출한 앱의 arm64 및 x86_64 UUID가 일치했습니다. 설치 패키지 서명과 Apple 배포 서명·팀·프로비저닝 프로필을 검증했고 `script/verify_app_store.py --release`를 통과했습니다.
 - 로컬 배포 PKG의 SHA-256은 `d5ee2e259358f8a4de829fc51ab971a54ea2b747323ddf17652160b7c0d68a06`, 소스 커밋 ZIP의 SHA-256은 `49e88b9e709b500e1e9522269651d6054abf71b5193eaf6b900ef69addbd0483`입니다.
 - 같은 아카이브를 `AppStore/ExportOptions-Upload.plist`로 업로드했습니다. 10:10:37 KST에 Xcode가 Apple의 패키지 처리 시작과 업로드 성공을 보고했습니다.
-- GitHub 호스팅 검사에서 XCTest의 암시적 의존성이 개발 인증서를 요구해 검사 스크립트에 임시 서명을 명시했습니다. 로컬에서 142개 테스트와 Store 검사를 다시 통과했습니다. 앱 코드와 배포 설정에는 변경이 없습니다.
+- GitHub 호스팅 검사에서 XCTest의 암시적 의존성이 개발 인증서를 요구해 검사 스크립트에 임시 서명을 명시했습니다. 같은 이름의 Store용 디버그 라이브러리를 불러오는 문제는 테스트 단계에만 `ENABLE_DEBUG_DYLIB=NO`를 적용해 호스트 실행 파일에 직접 연결하도록 수정했습니다. 로컬에서 142개 테스트와 Store 검사를 다시 통과했습니다. 앱 코드와 배포 설정에는 변경이 없습니다.
 
 ## 1.4.0 (19) 로컬 개발판 (2026-12-25)
 
