@@ -62,8 +62,8 @@ func runFolderChecks(root: URL, sourceURL: URL) throws {
     }
 
     try connectTestFolder(primary, source: process, sourceURL: sourceURL, sourceAX: app)
-    try showTestPanel(process, at: sourceURL, in: app)
     let reports = try checkFolder(primary, containing: child.lastPathComponent)
+    try showTestPanel(process, at: sourceURL, in: app)
     try require(identified("desktop.primary", in: app) == nil, "Fresh sidebar should be hidden")
     try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == process.processIdentifier,
                 "Folder test app lost focus before double-click")
@@ -122,14 +122,43 @@ func runFolderChecks(root: URL, sourceURL: URL) throws {
         try require(until(4) { identified(id, in: app) != nil }, "Missing " + id)
         try press(identified(id, in: app), id)
     }
+    func sort(_ option: String, label: String) throws {
+        try sidebarPress("sort")
+        func choice() -> AXUIElement? {
+            identified("desktop.sort.\(option)", in: app) ?? labeled(label, in: app)
+        }
+        try require(until(4) { choice() != nil }, "Missing sort option " + option)
+        try press(choice(), "sort by " + option)
+        try require(until(4) {
+            guard let sort = identified("desktop.sort", in: app) else { return false }
+            return (value(sort, kAXValueAttribute) as? String)?.contains(label) == true
+        }, "Sorting did not finish changing to " + option)
+    }
     try sidebarPress("disclosure.Reports")
     try require(until(4) { identified("desktop.child.Drafts", in: app) != nil }, "Missing disclosed subfolder")
     try verifyFolderName(primary.lastPathComponent, in: app)
+    let added = child.appendingPathComponent("Added", isDirectory: true)
+    try files.createDirectory(at: added, withIntermediateDirectories: false)
+    try sort("size", label: "크기")
+    try require(until(4) { identified("desktop.child.Added", in: app) != nil },
+                "Sorting collapsed the manually expanded branch or left stale data")
+    try files.removeItem(at: added)
+    try sidebarPress("refresh")
+    try require(until(4) { identified("desktop.child.Added", in: app) == nil &&
+        identified("desktop.child.Drafts", in: app) != nil }, "Refresh lost the expanded branch or retained the deleted child")
+    try sort("name", label: "이름")
+    try sidebarPress("favorite." + favorite.lastPathComponent)
+    try checkFolder(favorite, containing: "reference.txt")
+    try sidebarPress("primary")
+    try checkFolder(primary, containing: child.lastPathComponent)
+    try sidebarPress("disclosure.Reports")
+    try require(until(4) { identified("desktop.child.Drafts", in: app) != nil },
+                "Switching roots did not reset the expansion state")
+    print("PASS: sorting and refreshing preserve expansion and update children, switching roots resets expansion")
     try sidebarPress("child.Drafts")
     try checkFolder(nested, containing: "draft.txt")
     try sidebarPress("child.Archive")
     try checkFolder(archive, containing: "old.txt")
-    let added = child.appendingPathComponent("Added", isDirectory: true)
     try files.createDirectory(at: added, withIntermediateDirectories: false)
     try sidebarPress("child.Reports")
     try checkFolder(child, containing: "Added")
@@ -163,6 +192,29 @@ func runFolderChecks(root: URL, sourceURL: URL) throws {
     try verifyFolderName(child.lastPathComponent, in: app)
     print("PASS: in-place disclosure, direct sibling switch, grid reflow with sidebar, resize and collapse")
 
+    let second = fixture.appendingPathComponent("Second-\(suffix)", isDirectory: true)
+    try files.createDirectory(at: second, withIntermediateDirectories: false)
+    try Data("Second".utf8).write(to: second.appendingPathComponent("second.txt"))
+    try connectTestFolder(second, source: process, sourceURL: sourceURL, sourceAX: app, favorite: true)
+    try checkFolder(second, containing: "second.txt")
+    let firstID = "desktop.favorite." + favorite.lastPathComponent
+    let secondID = "desktop.favorite." + second.lastPathComponent
+    func reordered() -> Bool {
+        guard let first = identified(firstID, in: app), let next = identified(secondID, in: app),
+              let a = try? observedFrame(first), let b = try? observedFrame(next) else { return false }
+        return b.midY < a.midY
+    }
+    guard let first = identified(firstID, in: app), let next = identified(secondID, in: app) else {
+        throw SmokeFailure(description: "Missing favorite drag rows")
+    }
+    let target = try observedFrame(next)
+    try require(try observedFrame(first).midY < target.midY, "Second favorite was not appended")
+    try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == process.processIdentifier,
+                "Folder test app lost focus before reordering favorites")
+    try dragFile(first, to: CGPoint(x: target.midX, y: target.midY), sourcePID: process.processIdentifier)
+    try require(until(4, reordered), "Dragging a favorite did not change the order")
+    try checkFolder(second, containing: "second.txt")
+
     stopDragApp(process)
     try require(until(8) { process.isTerminated }, "Previous folder test session did not exit")
     try requireStoreTestApp(sourceURL)
@@ -171,6 +223,8 @@ func runFolderChecks(root: URL, sourceURL: URL) throws {
     try showTestPanel(process, at: sourceURL, in: app)
     try checkFolder(primary, containing: child.lastPathComponent)
     try require(until(4) { identified("desktop.primary", in: app) != nil }, "Sidebar visibility was not restored")
+    try require(until(4, reordered), "Favorite order was not restored after relaunch")
+    print("PASS: dragging favorites preserves the active folder and persists across relaunch")
     try press(identified("desktop.favorite." + favorite.lastPathComponent, in: app), "open saved favorite")
     try checkFolder(favorite, containing: "reference.txt")
     print("PASS: relaunch restores both bookmarks and the sidebar opens the saved favorite")
@@ -208,6 +262,135 @@ func runFolderChecks(root: URL, sourceURL: URL) throws {
     try sidebarPress("primary")
     try checkFolder(primary, containing: child.lastPathComponent)
     print("PASS: cancel preserves location, confirmed parent access is reusable without changing the main folder or favorites")
+}
+
+func runCommandChecks(root: URL, sourceURL: URL) throws {
+    try requireFeatureTestApp(sourceURL)
+    let fm = FileManager.default
+    let folder = fm.temporaryDirectory.appendingPathComponent("Command-Test-\(UUID())", isDirectory: true)
+    try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: folder) }
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    let image = NSImage(size: NSSize(width: 160, height: 120), flipped: false) { rect in
+        NSColor.systemOrange.setFill()
+        rect.fill()
+        NSColor.systemIndigo.setFill()
+        NSBezierPath(ovalIn: rect.insetBy(dx: 30, dy: 12)).fill()
+        return true
+    }
+    guard let tiff = image.tiffRepresentation,
+          let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
+        throw SmokeFailure(description: "Could not create sample image")
+    }
+    try png.write(to: folder.appendingPathComponent("A.png"))
+    let page = NSTextField(labelWithString: "Sample PDF")
+    page.sizeToFit()
+    try page.dataWithPDF(inside: page.bounds).write(to: folder.appendingPathComponent("B.pdf"))
+    let process = try launchDragApp(sourceURL, arguments: ["--ui-testing", "--reset-test-state"])
+    defer { stopDragApp(process) }
+    let pid = process.processIdentifier
+    let app = AXUIElementCreateApplication(pid)
+    func window(_ id: String) -> AXUIElement? {
+        children(app, kAXWindowsAttribute).first { value($0, kAXIdentifierAttribute) as? String == "desktop." + id + ".panel" }
+    }
+    func item(_ name: String) -> AXUIElement? { identified("desktop.item." + name, in: app) }
+    func control(_ id: String) throws -> AXUIElement {
+        try require(until(5) { identified("desktop." + id, in: app) != nil }, "Missing " + id)
+        guard let result = identified("desktop." + id, in: app) else { throw SmokeFailure(description: "Missing " + id) }
+        return result
+    }
+    try connectTestFolder(folder, source: process, sourceURL: sourceURL, sourceAX: app)
+    try showTestPanel(process, at: sourceURL, in: app)
+    try press(control("view.grid"), "grid")
+    try clickObserved(control("item.A.png"))
+    let added = folder.appendingPathComponent("C.txt")
+    try Data("unchanged".utf8).write(to: added)
+    try require(until(5) { item("C.txt") != nil }, "Automatic refresh missed insertion")
+    try fm.removeItem(at: added)
+    try require(until(5) { item("C.txt") == nil }, "Automatic refresh missed deletion")
+    screenshot(pid, to: root.appendingPathComponent("file-grid.png"))
+    try clickObserved(control("item.B.pdf"), flags: .maskCommand)
+    try key(49, to: pid)
+    try require(until(5) { window("preview") != nil }, "Space did not open Quick Look")
+    func currentTitle() -> String? { window("preview").flatMap { value($0, kAXTitleAttribute) as? String } }
+    try require(currentTitle() == "A.png", "Selection lost on live update")
+    pumpRunLoop(0.7)
+    screenshot(pid, to: root.appendingPathComponent("quick-look.png"))
+    try key(124, to: pid)
+    try require(until(4) { currentTitle() == "B.pdf" }, "Next preview missing")
+    try key(49, to: pid)
+    try require(until(6) { window("preview") == nil && item("A.png") != nil }, "Preview did not restore popover")
+    print("PASS: grid, live add/remove with selection, Space opens and closes Quick Look, next PDF and popover restoration")
+    try key(3, to: pid, flags: .maskCommand)
+    let search = try control("search.field")
+    pumpRunLoop(0.25)
+    try key(49, to: pid)
+    try require(until(3) { value(search, kAXValueAttribute) as? String == " " && window("preview") == nil },
+                "Space was intercepted in search")
+    try press(control("search.done"), "done")
+    try clickObserved(control("item.A.png"))
+    try clickObserved(control("item.A.png"), flags: .maskControl)
+    for label in ["다음으로 열기", "복사", "경로 복사", "이름 변경…"] {
+        try require(until(3) { labeled(label, in: app) != nil }, "Missing file action " + label)
+    }
+    try press(labeled("이름 변경…", in: app), "rename")
+    let name = try control("rename.name")
+    try require(AXUIElementSetAttributeValue(name, kAXValueAttribute as CFString, "New image.png" as CFString) == .success,
+                "Could not type new name")
+    try press(control("rename.confirm"), "confirm name")
+    try require(until(4) { item("New image.png") != nil && item("A.png") == nil }, "Rename not reflected")
+    try require(try Data(contentsOf: folder.appendingPathComponent("New image.png")) == png, "File contents changed")
+    print("PASS: search accepts Space, file context menu, rename preserves bytes")
+    try clickObserved(control("settings"))
+    try require(until(4) { labeled("키보드 단축키…", in: app) != nil }, "Missing keyboard shortcut menu item")
+    try press(labeled("키보드 단축키…", in: app), "shortcut settings")
+    try require(until(4) { window("shortcut") != nil }, "Shortcut panel missing")
+    try key(1, to: pid, flags: [.maskControl, .maskCommand])
+    try require(until(3) { labeled("이 단축키는 사용할 수 없습니다. 다른 조합을 시도하세요.", in: app) != nil },
+                "The built-in sidebar shortcut did not show a conflict")
+    try key(26, to: pid, flags: [.maskControl, .maskAlternate, .maskCommand])
+    try require(until(4) { labeled("⌃⌥⌘7", in: app) != nil }, "Shortcut capture failed")
+    try key(53, to: pid)
+    try require(until(5) { window("shortcut") == nil && item("New image.png") != nil }, "Cancel did not restore popover")
+    print("PASS: keyboard shortcut recorder capture and cancel")
+
+    try Data("Open With".utf8).write(to: added)
+    try clickObserved(control("item.C.txt"), flags: .maskControl)
+    guard let openWith = labeled("다음으로 열기", in: app),
+          let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") else {
+        throw SmokeFailure(description: "Open With or TextEdit missing")
+    }
+    try hoverObserved(openWith)
+    func textEdit() -> AXUIElement? { identified("desktop.open-with." + editor.lastPathComponent, in: app) }
+    try require(until(4) { textEdit() != nil }, "TextEdit missing in Open With")
+    try press(textEdit(), "open temp file in TextEdit")
+    try closeDragFixtureDocument(added)
+    print("PASS: Open With launches the selected editor for the test document")
+
+    try showTestPanel(process, at: sourceURL, in: app)
+    try press(control("view.list"), "list for scroll test")
+    for i in 1...300 {
+        try Data().write(to: folder.appendingPathComponent(String(format: "D%03d.txt", i)))
+    }
+    try require(until(6) { labeled("303개 항목", in: app) != nil }, "Large list did not refresh")
+    try clickObserved(control("item.B.pdf"))
+    for _ in 0..<19 {
+        try key(125, to: pid)
+        pumpRunLoop(0.06)
+    }
+    let anchor = try control("item.D017.txt")
+    guard let scroll = find(contentRoots(app), matching: { value($0, kAXRoleAttribute) as? String == kAXScrollAreaRole }) else {
+        throw SmokeFailure(description: "List viewport missing")
+    }
+    let viewport = try observedFrame(scroll)
+    let before = try observedFrame(anchor)
+    try require(viewport.contains(CGPoint(x: before.midX, y: before.midY)), "List did not scroll to the selection")
+    try Data().write(to: folder.appendingPathComponent("Z-last.txt"))
+    try require(until(6) { labeled("304개 항목", in: app) != nil }, "Live refresh lost a change")
+    pumpRunLoop(0.4)
+    let after = try observedFrame(control("item.D017.txt"))
+    try require(abs(after.midY - before.midY) < 2, "Live refresh reset scroll position")
+    print("PASS: live refresh keeps the visible row in place in a 300+ item folder")
 }
 
 func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
@@ -462,10 +645,12 @@ setbuf(stdout, nil)
 do {
     let args = CommandLine.arguments
     try require(args.count == 4 || (args.count == 5 && args[3] != "--check-folders" && args[4] == "--check-photo-window"),
-                "usage: feature_smoke.sh RESULT_DIRECTORY TEST_APP ( --check-folders | RECEIVER [--check-photo-window] )")
+                "usage: feature_smoke.sh RESULT_DIRECTORY TEST_APP ( --check-folders | --check-commands | RECEIVER [--check-photo-window] )")
     let root = URL(fileURLWithPath: args[1])
     let sourceURL = URL(fileURLWithPath: args[2])
-    if args[3] == "--check-folders" {
+    if args[3] == "--check-commands" {
+        try runCommandChecks(root: root, sourceURL: sourceURL)
+    } else if args[3] == "--check-folders" {
         try runFolderChecks(root: root, sourceURL: sourceURL)
     } else {
         try runFeatureChecks(root: root, sourceURL: sourceURL, receiverURL: URL(fileURLWithPath: args[3]))

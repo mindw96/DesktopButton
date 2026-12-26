@@ -68,8 +68,11 @@ final class DesktopStoreTests: XCTestCase {
         let defaults = isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: defaultsSuite) }
         var requests: [CheckedContinuation<DesktopSnapshot?, Error>] = []
+        var cancelled = 0
         let store = DesktopStore(defaults: defaults) { _ in
-            try await withCheckedThrowingContinuation { requests.append($0) }
+            let snapshot = try await withCheckedThrowingContinuation { requests.append($0) }
+            if Task.isCancelled { cancelled += 1 }
+            return snapshot
         }
 
         let first = Task { await store.refresh() }
@@ -87,7 +90,47 @@ final class DesktopStoreTests: XCTestCase {
 
         XCTAssertEqual(store.folderURL, newFolder)
         XCTAssertEqual(store.items, [latest])
+        XCTAssertEqual(cancelled, 1)
         XCTAssertFalse(store.isLoading)
+    }
+
+    func testCancelledDirectoryReadStopsBeforeEnumerating() async throws {
+        let task = Task { @MainActor in
+            try DesktopItem.contents(of: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        }
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("Read a cancelled folder")
+        } catch is CancellationError {}
+    }
+
+    func testLargeListKeepsLatestSortAndSearchWithoutAnotherRead() async {
+        let defaults = isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: defaultsSuite) }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let files = (0..<5000).map { index in
+            DesktopItem(url: folder.appendingPathComponent("item-\(index).txt"),
+                        name: "item-\(index).txt", isDirectory: false)
+        }
+        var loads = 0
+        let store = DesktopStore(defaults: defaults) { _ in
+            loads += 1
+            return (folder, files)
+        }
+        await store.refresh()
+        XCTAssertEqual(store.items, files)
+        let typing = Task { await store.setFilter(FolderFilter(query: "item-1")) }
+        while store.filter.query.isEmpty { await Task.yield() }
+        store.sortDirection = .descending
+        XCTAssertFalse(store.canUseItems)
+        let latest = FolderFilter(query: "item-42")
+        await store.setFilter(latest)
+        await typing.value
+        XCTAssertTrue(store.canUseItems)
+        XCTAssertEqual(store.items, Array(latest.applying(to: files).reversed()))
+        XCTAssertEqual(store.totalItemCount, files.count)
+        XCTAssertEqual(loads, 1)
     }
 
     func testBrokenBookmarkKeepsReconnectState() async {
@@ -199,7 +242,7 @@ final class DesktopStoreTests: XCTestCase {
         let result = await store.open(stale)
         XCTAssertFalse(result)
         XCTAssertNotNil(store.errorMessage)
-        XCTAssertNil(store.openingURL)
+        XCTAssertTrue(store.openingURLs.isEmpty)
         await store.refresh()
         XCTAssertNotNil(store.errorMessage)
         store.dismissError()

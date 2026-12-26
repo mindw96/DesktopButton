@@ -25,7 +25,7 @@ final class DesktopDragTests: XCTestCase {
             forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])
         XCTAssertEqual(received.map(\.standardizedFileURL), [first, second].map(\.standardizedFileURL))
         XCTAssertEqual(try received.map { try Data(contentsOf: $0) }, [Data("한글 메모".utf8), Data([0, 5, 8])])
-        XCTAssertNil(store.openingURL)
+        XCTAssertTrue(store.openingURLs.isEmpty)
         XCTAssertNil(store.errorMessage)
     }
 

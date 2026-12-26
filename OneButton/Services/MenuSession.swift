@@ -7,6 +7,9 @@ import PhotosUI
 final class MenuSession: ObservableObject {
     let photos: PhotoAttachments
     let picker = PhotoPickerPresenter()
+    let preview = FilePreview()
+    let shortcut = GlobalShortcut()
+    private var applicationPicker: NSOpenPanel?
     let sharing = FileSharing()
     var reopen: (() -> Void)?
     @Published var searchVisible = false
@@ -20,6 +23,7 @@ final class MenuSession: ObservableObject {
         self.photos = photos ?? PhotoAttachments()
         self.store = store
         sharing.onError = { [weak store] in store?.reportError($0) }
+        preview.onError = { [weak store] in store?.reportError($0, persist: true) }
     }
 
     func apply(_ value: FolderFilter, refresh: Bool = false) {
@@ -30,11 +34,16 @@ final class MenuSession: ObservableObject {
         pendingUpdate = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }
             self.pendingUpdate = nil
+            let requested = self.filter
             if self.needsRefresh {
                 self.needsRefresh = false
-                await self.store.refresh(applying: self.filter)
+                await self.store.refresh(applying: requested)
             } else {
-                await self.store.setFilter(self.filter)
+                await self.store.setFilter(requested)
+            }
+            // A cancelled date lookup can roll back Today. Never replace an edit made meanwhile.
+            if requested.modifiedToday && self.filter == requested && !self.store.filter.modifiedToday {
+                self.filter = self.store.filter
             }
         }
     }
@@ -42,6 +51,31 @@ final class MenuSession: ObservableObject {
     func prepareShortcut(_ value: FolderFilter) {
         store.returnToPrimary()
         resetSearch(value)
+    }
+
+    func bringPanelForward() -> Bool {
+        if let applicationPicker {
+            applicationPicker.makeKeyAndOrderFront(nil)
+            return true
+        }
+        return preview.bringForward() || shortcut.bringForward() || picker.bringForward()
+    }
+
+    func chooseApplication(for item: DesktopItem) {
+        guard !bringPanelForward() else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        panel.title = String(localized: "Open With")
+        applicationPicker = panel
+        NSApp.activate(ignoringOtherApps: true)
+        Task {
+            let result = await panel.begin()
+            applicationPicker = nil
+            guard result == .OK, let app = panel.url else { reopen?(); return }
+            defer { app.stopAccessingSecurityScopedResource() }
+            if !(await store.open(item, with: app)) { reopen?() }
+        }
     }
 
     func resetSearch(_ value: FolderFilter = FolderFilter()) {
@@ -108,6 +142,7 @@ enum PhotoCategory {
         config.selection = .ordered
         config.preferredAssetRepresentationMode = .current
         config.filter = self == .screenshots ? .screenshots : .images
+        #if !LEGACY_PHOTOS_SDK
         if #available(macOS 27.3, *) {
             config.minimumSelectionLimit = 1
             switch self {
@@ -119,6 +154,7 @@ enum PhotoCategory {
             search.prefersAutomaticFocus = true
             config.searchText = search
         }
+        #endif
         return config
     }
 }

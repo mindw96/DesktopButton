@@ -58,10 +58,12 @@ final class MenuSessionTests: XCTestCase {
             XCTAssertEqual(config.selectionLimit, 0)
             XCTAssertEqual(config.preferredAssetRepresentationMode, .current)
             XCTAssertEqual(config.selection, .ordered)
+            #if !LEGACY_PHOTOS_SDK
             if #available(macOS 27.3, *) {
                 XCTAssertEqual(config.minimumSelectionLimit, 1)
                 XCTAssertEqual(config.searchText?.prefersAutomaticFocus, true)
             }
+            #endif
         }
     }
 

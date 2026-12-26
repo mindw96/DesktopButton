@@ -1,4 +1,16 @@
 import SwiftUI
+import UniformTypeIdentifiers
+
+private struct FavoriteDrag: Codable, Transferable {
+    let sidebar: UUID
+    let id: String
+    let order: [String]
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: UTType(exportedAs: "com.onebutton.desktop.favorite"))
+            .visibility(.ownProcess)
+    }
+}
 
 struct FolderSidebar: View {
     @ObservedObject var store: DesktopStore
@@ -7,6 +19,8 @@ struct FolderSidebar: View {
     let remove: (String) -> Void
     @State private var expanded = true
     @State private var openFolders: Set<FileIdentity> = []
+    @State private var sidebar = UUID()
+    @State private var dropTarget: String?
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -29,17 +43,9 @@ struct FolderSidebar: View {
                         .accessibilityIdentifier("desktop.favorite.add")
                     }
                     .padding(.top, 4)
-                    ForEach(store.favorites) { favorite in
-                        row(favorite.name, symbol: "star", selected: store.location.favoriteID == favorite.id) {
-                            navigate(.root(favorite.id))
-                        }
-                        .help(favorite.path)
-                        .accessibilityHint(favorite.path)
-                        .accessibilityIdentifier("desktop.favorite.\(favorite.name)")
-                        .contextMenu {
-                            Button("Remove from Favorites") { remove(favorite.id) }
-                        }
-                        .accessibilityAction(named: "Remove from Favorites") { remove(favorite.id) }
+                    let order = store.favorites.map(\.id)
+                    ForEach(Array(store.favorites.enumerated()), id: \.element.id) { index, favorite in
+                        favoriteRow(favorite, at: index, order: order)
                     }
 
                     if !store.location.path.isEmpty || !store.subfolders.isEmpty {
@@ -74,7 +80,8 @@ struct FolderSidebar: View {
                 openFolders.formUnion(currentBranch)
                 if let current = location.path.last { scroll.scrollTo(current.identity, anchor: .center) }
             }
-            .onChange(of: store.treeRevision) { _ in
+            .onChange(of: store.treeRootID) { _ in
+                expanded = true
                 openFolders = currentBranch
             }
         }
@@ -84,6 +91,47 @@ struct FolderSidebar: View {
 
     private var currentBranch: Set<FileIdentity> {
         Set(store.location.path.dropLast(store.subfolders.isEmpty ? 1 : 0).map(\.identity))
+    }
+
+    private func favoriteRow(_ favorite: FavoriteFolder, at index: Int, order: [String]) -> some View {
+        let id = favorite.id
+        return row(favorite.name, symbol: "star", selected: store.location.favoriteID == id) {
+            navigate(.root(id))
+        }
+        .help(favorite.path)
+        .accessibilityHint(favorite.path)
+        .accessibilityIdentifier("desktop.favorite.\(favorite.name)")
+        .contextMenu {
+            moveActions(id, at: index, order: order)
+            if order.count > 1 { Divider() }
+            Button("Remove from Favorites") { remove(id) }
+        }
+        .accessibilityActions {
+            moveActions(id, at: index, order: order)
+            Button("Remove from Favorites") { remove(id) }
+        }
+        .draggable(FavoriteDrag(sidebar: sidebar, id: id, order: order))
+        .dropDestination(for: FavoriteDrag.self) { moves, _ in
+            guard moves.count == 1, let move = moves.first, move.sidebar == sidebar, move.order == order else { return false }
+            return store.moveFavorite(id: move.id, to: index, order: order)
+        } isTargeted: { targeted in
+            if targeted { dropTarget = id }
+            else if dropTarget == id { dropTarget = nil }
+        }
+        .overlay {
+            if dropTarget == id {
+                RoundedRectangle(cornerRadius: 5).stroke(Color.accentColor, lineWidth: 1.5).allowsHitTesting(false)
+            }
+        }
+    }
+
+    @ViewBuilder private func moveActions(_ id: String, at index: Int, order: [String]) -> some View {
+        if index > 0 {
+            Button("Move Up") { store.moveFavorite(id: id, to: index - 1, order: order) }
+        }
+        if index + 1 < order.count {
+            Button("Move Down") { store.moveFavorite(id: id, to: index + 1, order: order) }
+        }
     }
 
     private func section(_ title: LocalizedStringKey) -> some View {
@@ -183,11 +231,11 @@ private struct FolderBranch: View {
                 ProgressView().controlSize(.small)
             }
         }
-        .task(id: parent == store.location) {
+        .task(id: parent == store.location ? store.currentFolderRevision : nil) {
             guard children == nil || parent == store.location else { return }
             do {
                 let result = try await store.folders(in: parent)
-                if !Task.isCancelled { children = result }
+                if !Task.isCancelled { children = result; failed = false }
             } catch {
                 if !Task.isCancelled { children = nil; failed = true }
             }

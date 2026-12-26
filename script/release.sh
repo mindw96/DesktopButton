@@ -15,6 +15,7 @@ mkdir -p "$DIST" "$ROOT/build"
 
 # Fail before a long build if authentication is unavailable.
 xcrun notarytool history --keychain-profile "$NOTARYTOOL_PROFILE" --output-format json > /dev/null
+"$ROOT/script/check.sh"
 xcodebuild -project OneButton.xcodeproj -scheme OneButton -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath build \
   -archivePath "$ARCHIVE" DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \

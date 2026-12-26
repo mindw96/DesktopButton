@@ -28,6 +28,115 @@ final class FolderNavigationTests: XCTestCase {
         return (store, root, defaults)
     }
 
+    func testTodayEnabledDuringFailedNavigationFinishesAndKeepsError() async throws {
+        let (store, root, _) = try await fixture()
+        let notes = try XCTUnwrap(store.subfolders.first)
+        try FileManager.default.moveItem(at: notes.url, to: root.appendingPathComponent("Moved"))
+        let change = Task { @MainActor in
+            XCTAssertTrue(store.isNavigating)
+            await store.setFilter(FolderFilter(modifiedToday: true))
+        }
+        let moved = await store.navigate(.child(notes))
+        await change.value
+        XCTAssertFalse(moved)
+        XCTAssertFalse(store.isNavigating)
+        XCTAssertFalse(store.isLoading)
+        XCTAssertFalse(store.isFilteringDates)
+        XCTAssertTrue(store.filter.modifiedToday)
+        XCTAssertEqual(store.items.map(\.name), ["sample.pdf"])
+        XCTAssertNotNil(store.items.first?.modifiedDate)
+        XCTAssertNotNil(store.errorMessage)
+    }
+
+    func testOpeningBlocksOnlyDuplicatesAndCannotCloseAnotherLocation() async throws {
+        let (store, _, _) = try await fixture()
+        let file = try XCTUnwrap(store.items.first { !$0.isDirectory })
+        let notes = try XCTUnwrap(store.subfolders.first)
+        let dismiss = await store.open(file) { _ in
+            XCTAssertTrue(store.canUseItems)
+            XCTAssertTrue(store.openingURLs.contains(file.url))
+            let duplicate = await store.open(file) { _ in XCTFail("Launched the same file twice") }
+            XCTAssertFalse(duplicate)
+            await store.navigate(.child(notes))
+            store.reportError("New location")
+        }
+        XCTAssertEqual(store.location.path.last?.name, "Notes")
+        XCTAssertFalse(dismiss)
+        XCTAssertEqual(store.errorMessage, "New location")
+        XCTAssertTrue(store.openingURLs.isEmpty)
+    }
+
+    func testLateLaunchFailureDoesNotAffectReopenedPopoverOrBlockRetry() async throws {
+        let (store, _, _) = try await fixture()
+        let file = try XCTUnwrap(store.items.first { !$0.isDirectory })
+        let dismiss = await store.open(file) { _ in
+            store.invalidateOpenCompletion()
+            store.reportError("Another session")
+            throw CocoaError(.fileReadUnknown)
+        }
+        XCTAssertFalse(dismiss)
+        XCTAssertEqual(store.errorMessage, "Another session")
+        let retried = await store.open(file) { XCTAssertEqual($0, file.url) }
+        XCTAssertTrue(retried)
+        XCTAssertTrue(store.openingURLs.isEmpty)
+        XCTAssertNil(store.errorMessage)
+    }
+
+    func testConnectionErrorSurvivesAutomaticRefreshAndPreservesPreviousBookmark() async throws {
+        let (store, root, defaults) = try await fixture()
+        let original = store.folderURL
+        let bookmark = defaults.data(forKey: "desktopBookmark")
+        let changed = await store.chooseFolder { _ in root.appendingPathComponent("Vanished") }
+        XCTAssertFalse(changed)
+        let error = try XCTUnwrap(store.errorMessage)
+        await store.refresh(applying: store.filter)
+        XCTAssertEqual(store.errorMessage, error)
+        XCTAssertEqual(store.folderURL, original)
+        XCTAssertEqual(defaults.data(forKey: "desktopBookmark"), bookmark)
+        store.dismissError()
+        let cancelled = await store.chooseFolder { _ in nil }
+        XCTAssertFalse(cancelled)
+        await store.refresh()
+        XCTAssertNil(store.errorMessage)
+        XCTAssertEqual(store.folderURL, original)
+    }
+
+    func testWrongParentIsRejectedWithoutChangingTheConnection() async throws {
+        let (store, root, _) = try await fixture()
+        let original = store.folderURL
+        let favorites = store.favorites
+        do {
+            _ = try await store.enclosingLocation(root) { _ in root.appendingPathComponent("Other") }
+            XCTFail("Accepted a different folder")
+        } catch DesktopAccess.AccessError.wrongParent {
+            XCTAssertNotEqual(DesktopAccess.AccessError.wrongParent.localizedDescription,
+                              DesktopAccess.AccessError.changedFolder.localizedDescription)
+        }
+        XCTAssertEqual(store.folderURL, original)
+        XCTAssertEqual(store.favorites, favorites)
+    }
+
+    func testLargeFolderNavigationKeepsTheSearchFieldAndListingInSync() async throws {
+        let (store, root, _) = try await fixture()
+        let session = MenuSession(store: store, photos: PhotoAttachments(directory: root.appendingPathComponent("cache")))
+        let notes = try XCTUnwrap(store.subfolders.first)
+        for index in 0..<300 {
+            try Data([1]).write(to: notes.url.appendingPathComponent("memo-\(index).txt"))
+        }
+        let moved = await store.navigate(.child(notes))
+        XCTAssertTrue(moved)
+        session.resetSearch()
+        let query = FolderFilter(query: "memo-212", modifiedToday: true)
+        session.apply(query)
+        let deadline = Date().addingTimeInterval(5)
+        while (store.filter != query || !store.canUseItems || store.isLoading) && Date() < deadline {
+            try await Task.sleep(nanoseconds: 1_000_000)
+        }
+        XCTAssertEqual(store.filter, session.filter)
+        XCTAssertTrue(store.canUseItems)
+        XCTAssertEqual(store.items.map(\.name), ["memo-212.txt"])
+    }
+
     func testHistoryUsesFolderIdentityAndClearsOnlyTheFileFilter() async throws {
         let (store, _, _) = try await fixture()
         let home = try XCTUnwrap(store.folderURL)

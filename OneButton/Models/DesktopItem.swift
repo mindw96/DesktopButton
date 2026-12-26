@@ -28,6 +28,8 @@ struct DesktopItem: Identifiable, Equatable, Sendable {
 
     static func contents(of folder: URL, for sort: DesktopSort = .name,
                          includeModifiedDate: Bool = false) throws -> [DesktopItem] {
+        try Task.checkCancellation()
+        var appNames = [URL: String]()
         var keys: Set<URLResourceKey> = [.localizedNameKey, .isDirectoryKey, .isPackageKey]
         if includeModifiedDate { keys.insert(.contentModificationDateKey) }
         switch sort {
@@ -44,6 +46,7 @@ struct DesktopItem: Identifiable, Equatable, Sendable {
             includingPropertiesForKeys: Array(keys),
             options: .skipsHiddenFiles
         ).map { url in
+            try Task.checkCancellation()
             // A disappearing item must not prevent the other files from being listed.
             let values = try? url.resourceValues(forKeys: keys)
             var item = DesktopItem(
@@ -59,8 +62,12 @@ struct DesktopItem: Identifiable, Equatable, Sendable {
                 fileIdentity: FileIdentity(url)
             )
             if sort == .application {
-                item.applicationName = NSWorkspace.shared.urlForApplication(toOpen: url).map {
-                    FileManager.default.displayName(atPath: $0.path)
+                // Resolve per-file defaults, then reuse the chosen app's display name for this listing.
+                item.applicationName = NSWorkspace.shared.urlForApplication(toOpen: url).map { app in
+                    if let name = appNames[app] { return name }
+                    let name = FileManager.default.displayName(atPath: app.path)
+                    appNames[app] = name
+                    return name
                 }
             } else if sort == .lastUsed {
                 item.lastUsedDate = NSMetadataItem(url: url)?.value(forAttribute: NSMetadataItemLastUsedDateKey) as? Date
@@ -84,6 +91,10 @@ struct FileIdentity: Hashable, Sendable {
         // Selected items refer to the entry; a connected folder refers to its contents.
         let result = followingSymlinks ? stat(url.path, &info) : lstat(url.path, &info)
         guard result == 0 else { return nil }
+        self.init(info)
+    }
+
+    init(_ info: stat) {
         volume = info.st_dev
         inode = info.st_ino
     }

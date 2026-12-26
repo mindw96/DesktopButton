@@ -313,6 +313,13 @@ func runDragChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
         }
         return item
     }
+    func focusSource() throws {
+        // The receiver can still own focus after a drop or Escape.
+        source.activate(options: [])
+        try showTestPanel(source, at: sourceURL, in: sourceAX)
+        try require(until(4) { NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier },
+                    "Source app did not regain focus")
+    }
     func verifyDrop(_ files: [URL], mode: String, expectedBytes: [String: Data]) throws {
         guard let target = identified("fixture.dropzone", in: receiverAX) else {
             throw SmokeFailure(description: "Drag receiver disappeared")
@@ -348,7 +355,7 @@ func runDragChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     }
     for mode in ["list", "grid"] {
         for (index, files) in [[image], [document], [image, document], [image, document]].enumerated() {
-            try showTestPanel(source, at: sourceURL, in: sourceAX)
+            try focusSource()
             try press(identified("desktop.view.\(mode)", in: sourceAX), "\(mode) layout")
             let first = files[0]
             try require(until(5) { (try? item(first)) != nil }, "Source item missing")
@@ -404,12 +411,12 @@ func runDragChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     try require((receiveState(receiverAX)?["drops"] as? [[String: Any]])?.count == count && !openTestDocumentExists(document),
                 "Canceled drag imported or opened a file")
     print("PASS: Escape cancels dragging without importing or opening the file")
-    if identified("desktop.item.\(document.lastPathComponent)", in: sourceAX) == nil { try showTestPanel(source, at: sourceURL, in: sourceAX) }
+    try focusSource()
     try require(until(5) { identified("desktop.item.\(document.lastPathComponent)", in: sourceAX) != nil }, "Click-open item missing")
-    try clickObserved(identified("desktop.item.\(document.lastPathComponent)", in: sourceAX)!)
+    try clickObserved(item(document))
     pumpRunLoop(NSEvent.doubleClickInterval + 0.2)
     try require(!openTestDocumentExists(document), "Single click unexpectedly opened the fixture document")
-    try doubleClickObserved(identified("desktop.item.\(document.lastPathComponent)", in: sourceAX)!)
+    try doubleClickObserved(item(document))
     try require(until(6) { openTestDocumentExists(document) }, "Double-click did not open the fixture document")
     print("PASS: single click selects without opening; double-click opens the file in its default app")
     try closeDragFixtureDocument(document)

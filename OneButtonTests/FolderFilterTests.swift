@@ -162,6 +162,38 @@ final class FolderFilterTests: XCTestCase {
         XCTAssertEqual(store.totalItemCount, 2)
     }
 
+    func testCancellingTodayLookupLeavesVisibleFilesUsableAndAllowsRetry() async throws {
+        let folder = try temporaryFolder()
+        let file = folder.appendingPathComponent("report.pdf")
+        try Data([1]).write(to: file)
+        var interrupted = false
+        let store = DesktopStore(defaults: isolatedDefaults()) { sort, dates in
+            if dates && !interrupted {
+                interrupted = true
+                throw CancellationError()
+            }
+            return (folder, try DesktopItem.contents(of: folder, for: sort, includeModifiedDate: dates))
+        }
+        await store.refresh()
+        let today = FolderFilter(modifiedToday: true)
+        let session = MenuSession(store: store, photos: PhotoAttachments(directory: folder.appendingPathComponent(".photos")))
+        session.apply(today)
+        let deadline = Date().addingTimeInterval(5)
+        while (!interrupted || session.filter.modifiedToday) && Date() < deadline {
+            try await Task.sleep(nanoseconds: 1_000_000)
+        }
+        XCTAssertTrue(interrupted)
+        XCTAssertTrue(store.canUseItems)
+        XCTAssertEqual(session.filter, store.filter)
+        XCTAssertFalse(store.filter.modifiedToday)
+        XCTAssertNil(store.errorMessage)
+        XCTAssertEqual(store.items.map(\.url), [file])
+        await store.setFilter(today)
+        XCTAssertEqual(store.filter, today)
+        XCTAssertFalse(store.isFilteringDates)
+        XCTAssertNotNil(store.items.first?.modifiedDate)
+    }
+
     func testFailedRefreshCannotRevealCachedResultsAfterFilterCleared() async throws {
         let folder = try temporaryFolder()
         try Data([1]).write(to: folder.appendingPathComponent("hidden.png"))

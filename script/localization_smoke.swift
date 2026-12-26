@@ -61,6 +61,7 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         try press(identified("desktop.settings", in: app), "localized settings")
         try expect("Quit", "종료")
         try expect("Show Icon in Dock", "Dock에 아이콘 표시")
+        try expect("Keyboard Shortcut…", "키보드 단축키…")
         try expect("Launch at Login", "로그인 시 자동 실행")
         try expect("Privacy Policy", "개인정보 처리방침")
         try expect("Help & Support", "도움말 및 문의")
@@ -75,6 +76,11 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         try showTestPanel(process, at: sourceURL, in: app)
         print("PASS \(language): sort/date, settings and icon size menus")
 
+        try press(identified("desktop.connect", in: app), "open initial folder picker")
+        try expect("Cancel", "취소")
+        try press(labeled(text("Cancel", "취소"), in: app), "cancel folder connection")
+        try require(until(5) { identified("desktop.connect", in: app) != nil },
+                    "Cancelling the folder picker did not restore the popover")
         try press(identified("desktop.connect", in: app), "connect isolated empty folder")
         try expect("Connect", "연결")
         try expect("Choose a folder to open or share its items, or move them to the Trash after confirmation.",
@@ -99,7 +105,6 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         try require(until(4) { labeled(folder.lastPathComponent, in: app) != nil }, "Picker did not navigate to fixture")
         try press(labeled(text("Connect", "연결"), in: app), "confirm isolated folder")
         try require(until(5) { labeled(text("Connect", "연결"), in: app) == nil }, "Picker did not close")
-        try showTestPanel(process, at: sourceURL, in: app)
         try expect("0 items", "0개 항목")
         try verifyFolderName(folder.lastPathComponent, in: app)
         try require(until(4) { identified("desktop.path.more", in: app) != nil }, "Missing path menu")
@@ -141,7 +146,9 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
         print("PASS \(language): folder picker, raw filenames, zero/one/multiple counts")
 
         for layout in ["list", "grid"] {
-            try showTestPanel(process, at: sourceURL, in: app)
+            if identified("desktop.sort", in: app) == nil {
+                try showTestPanel(process, at: sourceURL, in: app)
+            }
             try press(identified("desktop.view.\(layout)", in: app), "localized \(layout) view")
             try require(until(3) { identified("desktop.item.\(document.lastPathComponent)", in: app) != nil }, "Fixture missing")
             try clickObserved(identified("desktop.item.\(document.lastPathComponent)", in: app)!)
@@ -159,6 +166,7 @@ func runLocalizationChecks(root: URL, sourceURL: URL) throws {
             try doubleClickObserved(identified("desktop.item.\(document.lastPathComponent)", in: app)!)
             try closeDragFixtureDocument(document)
             try require(until(3) { identified("desktop.sort", in: app) == nil }, "Double-click did not close popup")
+            print("PASS \(language): \(layout) selection, open and dismiss")
         }
         for file in [document, second] { try require(try Data(contentsOf: file) == original, "Fixture content changed") }
         results.append(["language": language, "menus": true, "picker": true, "pluralCounts": true,

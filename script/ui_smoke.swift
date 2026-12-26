@@ -623,7 +623,6 @@ final class Smoke {
         try require(until(4) { labeled("연결", in: app) != nil }, "Folder picker confirmation missing")
         try press(labeled("연결", in: app), "confirm selected fixture folder")
         try require(until(6) { labeled("연결", in: app) == nil }, "Folder picker did not close")
-        try openMenu(app)
         if !until(6, { labeled("문서 2.txt", in: app) != nil }) {
             screenshot(process.processIdentifier, to: artifacts.appendingPathComponent("native-connection-failure.png"))
             throw SmokeFailure(description: "Selected folder's file did not appear")
@@ -680,7 +679,7 @@ final class Smoke {
         app = AXUIElementCreateApplication(process.processIdentifier)
         try require(until(6) { process.activationPolicy == .regular && dockItem(for: process) != nil },
                     "Dock icon preference did not restore after relaunch")
-        try openMenu(app)
+        try reopenFromDock(process)
         if !until(6, { labeled("문서 2.txt", in: app) != nil }) {
             screenshot(process.processIdentifier, to: artifacts.appendingPathComponent("native-restore-failure.png"))
             let error = identified("desktop.error", in: app).flatMap { value($0, kAXValueAttribute) as? String }

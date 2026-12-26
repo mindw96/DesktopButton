@@ -122,6 +122,47 @@ final class PhotoAttachmentsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: source), png)
     }
 
+    func testMissingCacheRecreatesPrivateDirectoryAndKeepsNewLease() async throws {
+        let (source, cache) = try makeFixture()
+        let photos = PhotoAttachments(directory: cache)
+        try FileManager.default.removeItem(at: cache)
+        try await photos.addFixture(source)
+        let copy = try XCTUnwrap(photos.validatedURLs()?.first)
+        let attributes = try FileManager.default.attributesOfItem(atPath: cache.path)
+        XCTAssertEqual(attributes[.posixPermissions] as? Int, 0o700)
+        let other = PhotoAttachments(directory: cache, gracePeriod: 0)
+        XCTAssertTrue(other.entries.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: copy), png)
+        photos.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertEqual(try Data(contentsOf: source), png)
+    }
+
+    func testCacheSymlinkIsRejectedAndProviderRetryRecoversAfterRemoval() async throws {
+        let (source, cache) = try makeFixture()
+        let photos = PhotoAttachments(directory: cache)
+        let target = source.deletingLastPathComponent().appendingPathComponent("other")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+        try FileManager.default.removeItem(at: cache)
+        try FileManager.default.createSymbolicLink(at: cache, withDestinationURL: target)
+        let provider = NSItemProvider()
+        provider.registerFileRepresentation(forTypeIdentifier: UTType.png.identifier, fileOptions: [], visibility: .all) {
+            completion in
+            completion(source, false, nil)
+            return nil
+        }
+        photos.addProviders([provider])
+        try await waitUntil { !photos.entries[0].isLoading }
+        XCTAssertTrue(photos.entries[0].failed)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: target.path).isEmpty)
+        try FileManager.default.removeItem(at: cache)
+        photos.retry(photos.entries[0].id)
+        try await waitUntil { !photos.entries[0].isLoading }
+        let copy = try XCTUnwrap(photos.validatedURLs()?.first)
+        XCTAssertEqual(try Data(contentsOf: copy), png)
+        XCTAssertEqual(try Data(contentsOf: source), png)
+    }
+
     func testRecoveryNeverRemovesReplacedFileOrUnownedDirectory() async throws {
         let (source, cache) = try makeFixture()
         var photos: PhotoAttachments? = PhotoAttachments(directory: cache)

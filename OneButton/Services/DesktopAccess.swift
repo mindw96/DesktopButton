@@ -67,14 +67,15 @@ final class DesktopAccess {
         }
     }
 
-    private static func snapshot(of root: URL, identity: String, sort: DesktopSort,
-                                 includeModifiedDate: Bool, path: [FolderStep] = []) async throws -> DesktopSnapshot {
-        try await Task.detached(priority: .userInitiated) {
-            let url = try folder(at: path, in: root, identity: identity)
-            let items = try DesktopItem.contents(of: url, for: sort, includeModifiedDate: includeModifiedDate)
-            _ = try folder(at: path, in: root, identity: identity)
-            return (url, items)
-        }.value
+    @concurrent
+    private nonisolated static func snapshot(of root: URL, identity: String, sort: DesktopSort,
+                                             includeModifiedDate: Bool, path: [FolderStep] = []) async throws -> DesktopSnapshot {
+        try Task.checkCancellation()
+        let url = try folder(at: path, in: root, identity: identity)
+        let items = try DesktopItem.contents(of: url, for: sort, includeModifiedDate: includeModifiedDate)
+        try Task.checkCancellation()
+        _ = try folder(at: path, in: root, identity: identity)
+        return (url, items)
     }
 
     func validate(path: [FolderStep], folder: URL) -> Bool {
@@ -184,6 +185,17 @@ final class DesktopAccess {
         return entry
     }
 
+    func moveFavorite(id: String, to index: Int, order: [String]) throws -> [FavoriteFolder]? {
+        // Keep any bookmarks refreshed since these rows were displayed.
+        var saved = try readFavorites()
+        guard saved.map(\.id) == order, Set(order).count == order.count,
+              let source = order.firstIndex(of: id), saved.indices.contains(index), source != index else { return nil }
+        let moved = saved.remove(at: source)
+        saved.insert(moved, at: index)
+        defaults.set(try PropertyListEncoder().encode(saved), forKey: Self.favoritesKey)
+        return saved
+    }
+
     func removeFavorite(id: String) {
         var saved = favorites
         guard let index = saved.firstIndex(where: { $0.id == id }) else { return }
@@ -196,15 +208,13 @@ final class DesktopAccess {
         }
     }
 
-    func chooseFolder(for sort: DesktopSort = .name, includeModifiedDate: Bool = false) async throws -> DesktopSnapshot? {
-        guard favoriteID == nil, let url = await pickFolder(asFavorite: false) else { return nil }
-
+    func connect(_ url: URL, for sort: DesktopSort, includeModifiedDate: Bool) async throws -> DesktopSnapshot {
         // NSOpenPanel starts this scope; keep it only after the new connection succeeds.
         var connected = false
         defer {
             if !connected { url.stopAccessingSecurityScopedResource() }
         }
-        guard let identity = Self.folderIdentity(at: url) else { throw AccessError.invalidFolder }
+        guard favoriteID == nil, let identity = Self.folderIdentity(at: url) else { throw AccessError.invalidFolder }
         let snapshot = try await Self.snapshot(of: url, identity: identity, sort: sort, includeModifiedDate: includeModifiedDate)
         let bookmark = try url.bookmarkData(
             options: [.withSecurityScope],
@@ -236,7 +246,7 @@ final class DesktopAccess {
         guard result == true else { throw AccessError.permissionDenied }
     }
 
-    private static func openWithWorkspace(_ url: URL) async throws {
+    static func openWithWorkspace(_ url: URL) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             NSWorkspace.shared.open(url, configuration: .init()) { app, error in
                 if let error {
@@ -248,6 +258,43 @@ final class DesktopAccess {
                 }
             }
         }
+    }
+
+    func rename(_ item: DesktopItem, to name: String, in folder: URL, path: [FolderStep] = []) async throws -> FileSelectionKey {
+        guard hasWritableBookmark else { throw AccessError.reconnectForRename }
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !name.hasPrefix("."),
+              !name.contains("/"), !name.utf8.contains(0) else { throw AccessError.invalidName }
+        guard let result = try await withFolderAccess({ root, identity in
+            try await Self.rename(item, to: name, in: folder, root: root, identity: identity, path: path)
+        }) else { throw AccessError.permissionDenied }
+        return result
+    }
+
+    @concurrent
+    private nonisolated static func rename(_ item: DesktopItem, to name: String, in folder: URL,
+                                           root: URL, identity: String, path: [FolderStep]) async throws -> FileSelectionKey {
+        // Pin both names to the same open directory, even if its path changes during the operation.
+        let fd = Darwin.open(folder.path, O_DIRECTORY | O_RDONLY | O_CLOEXEC)
+        guard fd >= 0 else { throw AccessError.permissionDenied }
+        defer { close(fd) }
+        let current = try Self.folder(at: path, in: root, identity: identity)
+        var info = stat()
+        guard current.standardizedFileURL == folder.standardizedFileURL, item.isChild(of: current),
+              fstat(fd, &info) == 0, FileIdentity(info) == FileIdentity(current, followingSymlinks: true) else {
+            throw AccessError.changedFolder
+        }
+        let oldName = item.url.lastPathComponent
+        guard let key = item.selectionKey, fstatat(fd, oldName, &info, AT_SYMLINK_NOFOLLOW) == 0,
+              FileIdentity(info) == key.identity else { throw AccessError.changedItem }
+        if name == oldName { return key }
+        // An existence check before a regular rename could still overwrite a concurrent save.
+        guard renameatx_np(fd, oldName, fd, name, UInt32(RENAME_EXCL)) == 0 else {
+            let code = errno
+            if code == EEXIST { throw AccessError.nameInUse }
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+        }
+        let url = folder.appendingPathComponent(name, isDirectory: item.url.hasDirectoryPath)
+        return FileSelectionKey(url: url, identity: key.identity)
     }
 
     func moveToTrash(_ items: [DesktopItem], in folder: URL, path: [FolderStep] = []) async throws {
@@ -388,16 +435,21 @@ final class DesktopAccess {
 
     enum AccessError: LocalizedError {
         case invalidFolder, permissionDenied, changedFolder, openFailed, reconnectForTrash, changedItem
-        case duplicatePrimary, invalidFavorites
+        case duplicatePrimary, invalidFavorites, wrongParent
+        case reconnectForRename, invalidName, nameInUse
         case trashFailed(Int, Int, String, String)
 
         var errorDescription: String? {
             switch self {
+            case .reconnectForRename: return String(localized: "Reconnect this folder once to allow renaming items.")
+            case .invalidName: return String(localized: "Enter a name without a slash or a leading period.")
+            case .nameInUse: return String(localized: "An item with this name already exists. Choose another name.")
             case .duplicatePrimary: return String(localized: "This folder is already connected as the main folder.")
             case .invalidFavorites: return String(localized: "Could not read saved favorites.")
             case .invalidFolder: return String(localized: "Choose a folder to connect.")
             case .permissionDenied: return String(localized: "Cannot access this folder. Please reconnect it.")
             case .changedFolder: return String(localized: "The connected folder has changed. Refresh the file list.")
+            case .wrongParent: return String(localized: "Please select the requested folder.")
             case .openFailed: return String(localized: "The file could not be opened in its default app.")
             case .reconnectForTrash: return String(localized: "Reconnect this folder once to allow moving items to the Trash.")
             case .changedItem: return String(localized: "This item has changed. Refresh the file list and select it again.")

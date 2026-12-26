@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import ImageIO
+import os
 import PhotosUI
 import UniformTypeIdentifiers
 
@@ -25,15 +26,13 @@ final class PhotoAttachments: ObservableObject {
     // Cap downloads and concurrent disk copies, preserving the original picker order.
     private var downloads: [UUID: Progress] = [:]
     private var exportDeadlines: [UUID: Date] = [:]
-    private let directory: URL
+    private let cache: PhotoCopy.Cache
     private let gracePeriod: TimeInterval
-    private let directoryLease: FileHandle?
 
     init(directory: URL = FileManager.default.temporaryDirectory.appendingPathComponent("FolderInBarPhotos", isDirectory: true),
          gracePeriod: TimeInterval = 3600) {
-        self.directory = directory
+        cache = PhotoCopy.Cache(directory: directory, gracePeriod: gracePeriod)
         self.gracePeriod = gracePeriod
-        directoryLease = PhotoCopy.openCache(in: directory, gracePeriod: gracePeriod)
     }
 
     func add(_ items: [PHPickerResult]) {
@@ -100,6 +99,7 @@ final class PhotoAttachments: ObservableObject {
                 entries[index].failed = true
                 continue
             }
+            #if !LEGACY_PHOTOS_SDK
             if #available(macOS 27.3, *), let result = entry.pickerResult, entry.preview == nil {
                 result.requestThumbnailImageURL(preferredSize: .small) { [weak self] response in
                     // The thumbnail URL expires as soon as this handler returns.
@@ -110,11 +110,11 @@ final class PhotoAttachments: ObservableObject {
                     }
                 }
             }
+            #endif
             let name = provider.suggestedName
-            let directory = directory
-            downloads[id] = provider.loadFileRepresentation(forTypeIdentifier: type) { [weak self] url, error in
+            downloads[id] = provider.loadFileRepresentation(forTypeIdentifier: type) { [weak self, cache] url, error in
                 // The provider's temporary file must also be copied inside its callback.
-                let file = error == nil ? url.flatMap { try? PhotoCopy(copying: $0, name: name, to: directory) } : nil
+                let file = error == nil ? url.flatMap { try? PhotoCopy(copying: $0, name: name, to: cache) } : nil
                 Task { @MainActor in
                     guard let self, let i = self.entries.firstIndex(where: { $0.id == id }) else {
                         file?.discard()
@@ -139,8 +139,7 @@ final class PhotoAttachments: ObservableObject {
     }
 
     func addFixture(_ url: URL) async throws {
-        let directory = directory
-        let file = try await Task.detached { try PhotoCopy(copying: url, name: nil, to: directory) }.value
+        let file = try await Task.detached { [cache] in try PhotoCopy(copying: url, name: nil, to: cache) }.value
         entries.append(Entry(provider: NSItemProvider(contentsOf: url) ?? NSItemProvider(), file: file,
                              preview: file.thumbnail.map { NSImage(cgImage: $0, size: .zero) }))
     }
@@ -178,16 +177,14 @@ private struct PhotoCopy: Sendable {
         unchanged && ContentStamp(url) == contentStamp && FileManager.default.isReadableFile(atPath: url.path)
     }
 
-    init(copying source: URL, name: String?, to root: URL) throws {
+    init(copying source: URL, name: String?, to cache: Cache) throws {
         let fm = FileManager.default
         guard source.isFileURL, try source.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
               let image = CGImageSourceCreateWithURL(source as CFURL, nil), CGImageSourceGetCount(image) > 0,
               let identifier = CGImageSourceGetType(image), let type = UTType(identifier as String), type.conforms(to: .image)
         else { throw CocoaError(.fileReadCorruptFile) }
 
-        guard try fm.attributesOfItem(atPath: root.path)[.type] as? FileAttributeType == .typeDirectory else {
-            throw CocoaError(.fileWriteNoPermission)
-        }
+        let root = try cache.prepare()
         let directory = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         let filename = Self.filename(for: source, suggested: name, type: type)
@@ -269,17 +266,46 @@ private struct PhotoCopy: Sendable {
         }
     }
 
+    struct Cache: Sendable {
+        private let root: URL
+        private let lease: OSAllocatedUnfairLock<FileHandle?>
+
+        init(directory: URL, gracePeriod: TimeInterval) {
+            root = directory
+            lease = OSAllocatedUnfairLock(initialState: PhotoCopy.openCache(in: directory, gracePeriod: gracePeriod))
+        }
+
+        // Picker callbacks can overlap, and a purged directory leaves a lock on the old inode.
+        func prepare() throws -> URL {
+            try lease.withLock { handle in
+                var current = stat()
+                var opened = stat()
+                if let handle, fstat(handle.fileDescriptor, &opened) == 0, lstat(root.path, &current) == 0,
+                   current.st_dev == opened.st_dev, current.st_ino == opened.st_ino { return root }
+                guard let renewed = PhotoCopy.openCache(in: root) else { throw CocoaError(.fileWriteNoPermission) }
+                handle = renewed
+                return root
+            }
+        }
+    }
+
     /// A second running instance must never reap an older instance's active copies.
     /// An advisory lock is released by the OS even if the app crashes.
-    static func openCache(in root: URL, gracePeriod: TimeInterval) -> FileHandle? {
+    private static func openCache(in root: URL, gracePeriod: TimeInterval? = nil) -> FileHandle? {
         let fm = FileManager.default
         try? fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let fd = open(root.path, O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { return nil }
         let lease = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        defer { _ = flock(fd, LOCK_SH | LOCK_NB) }
-        guard flock(fd, LOCK_EX | LOCK_NB) == 0,
-              let folders = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return lease }
+        if let gracePeriod, flock(fd, LOCK_EX | LOCK_NB) == 0 {
+            reclaimAbandonedCopies(in: root, gracePeriod: gracePeriod)
+        }
+        return flock(fd, LOCK_SH | LOCK_NB) == 0 ? lease : nil
+    }
+
+    private static func reclaimAbandonedCopies(in root: URL, gracePeriod: TimeInterval) {
+        let fm = FileManager.default
+        guard let folders = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return }
         for folder in folders where UUID(uuidString: folder.lastPathComponent) != nil {
             guard let attributes = try? fm.attributesOfItem(atPath: folder.path),
                   attributes[.type] as? FileAttributeType == .typeDirectory,
@@ -294,6 +320,5 @@ private struct PhotoCopy: Sendable {
                        after: modified.addingTimeInterval(gracePeriod))
             }
         }
-        return lease
     }
 }

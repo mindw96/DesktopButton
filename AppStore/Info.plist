@@ -28,6 +28,19 @@
 	<string>public.app-category.utilities</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.onebutton.desktop.favorite</string>
+			<key>UTTypeDescription</key>
+			<string>Folder In Bar Favorite</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Use the menu bar to open or share items in the folder you select, or move selected items to the Trash after confirmation.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

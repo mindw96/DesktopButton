@@ -8,11 +8,13 @@ struct PhotoSourceMenu: View {
             Button("All Photos…") { choose(.images) }
                 .accessibilityIdentifier("desktop.photos.all")
             Button("Screenshots…") { choose(.screenshots) }
+            #if !LEGACY_PHOTOS_SDK
             if #available(macOS 27.3, *) {
                 Divider()
                 Button("Landscape Photos…") { choose(.landscape) }
                 Button("Portrait Photos…") { choose(.portrait) }
             }
+            #endif
         } label: {
             Image(systemName: "photo.badge.plus").frame(width: 22, height: 22)
         }
