@@ -1,6 +1,40 @@
+# Mac App Store 1.4.0 (19) 심사 제출
+
+macOS 13 이상 · 2026년 12월 26일 10:10:37 KST에 업로드하고 10:17 KST에 심사를 신청했습니다. [접수 기록](submission-status.json) · [빌드 및 업로드 방법](BUILDING.md) · [검증 기록](../../VALIDATION.md)
+
+### 한국어 업데이트 설명
+
+- 파일을 선택하고 스페이스바를 눌러 훑어보세요. 여러 파일을 선택하면 좌우 방향키로 넘겨 볼 수 있습니다.
+- 격자 보기에서 이미지와 PDF를 썸네일로 확인하세요.
+- 창을 열어 둔 동안 현재 폴더의 변경 사항이 자동으로 반영됩니다.
+- 설정에서 폴더 창을 열고 닫는 전역 단축키를 지정할 수 있습니다.
+- 우클릭으로 이름을 바꾸거나 다른 앱에서 파일을 여세요. ⌘C로 파일을, ⌥⌘C로 경로를 복사할 수 있습니다.
+- 사이드바에서 즐겨찾기를 드래그해 순서를 바꾸세요.
+- 큰 폴더의 정렬과 검색 성능을 개선했습니다.
+
+### English release notes
+
+- Select a file and press Space for Quick Look. Use the left and right arrows to browse a selection.
+- See image and PDF thumbnails in Grid View.
+- The current folder updates automatically while the panel is open.
+- Set a global keyboard shortcut to open and close the panel.
+- Right-click to rename an item or open a file in another app. Copy files with ⌘C or their paths with ⌥⌘C.
+- Drag favorites in the sidebar to reorder them.
+- Improved sorting and search performance in large folders.
+
+### App Review notes
+
+Folder In Bar 1.4.0 (build 19) is a macOS menu bar app. No sign-in is required. The Dock icon is hidden by default.
+
+1. Click the folder icon in the menu bar, choose Connect Folder, and select a local test folder containing a PNG, a PDF, and a disposable text file.
+2. Switch to Grid View. Click the PNG, Command-click the PDF, and press Space. Use the left and right arrows to switch between files. Press Escape to return to the panel.
+3. Right-click the text file to try Open With, Copy Path, or Rename. Renaming changes the actual file and requires write access to the selected folder. Existing files are never overwritten.
+4. Choose Settings > Keyboard Shortcut. This is off by default. Use an available combination of two or more modifier keys and a letter, then click Save. Press the shortcut to close and reopen the panel. Use Clear Shortcut to remove it.
+5. Click Show Sidebar. Add two folders using + next to Favorites, then drag one favorite onto the other to change the order.
+
 # Mac App Store 1.3.0 (17) 심사 제출
 
-macOS 13 이상 · 2026년 12월 19일 23:24 KST에 업로드하고 23:27 KST에 심사를 신청했습니다. [접수 기록](submission-status.json) · [빌드 및 업로드 방법](BUILDING.md) · [검증 기록](../../VALIDATION.md)
+macOS 13 이상 · 2026년 12월 19일 23:24 KST에 업로드하고 23:27 KST에 심사를 신청했습니다. [접수 기록](submission-17.json) · [빌드 및 업로드 방법](BUILDING.md) · [검증 기록](../../VALIDATION.md)
 
 ### 한국어 업데이트 설명
 

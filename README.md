@@ -1,6 +1,6 @@
 # 폴더인바 (Folder In Bar)
 
-**Mac App Store 1.4.0 (19) 개발판**에는 1.3.1의 안정성 개선과 아래 파일 관리 기능이 포함됩니다. 직접 배포판 개발 버전은 0.5.0 (7)입니다. [이전 버전 변경 사항](docs/app-store/next-update.md) · [1.3.0 (17) 심사 접수 기록](docs/app-store/submission-status.json)
+**Mac App Store 1.4.0 (19)**을 Apple 심사에 제출했습니다. 이번 버전에는 1.3.1의 안정성 개선과 아래 파일 관리 기능이 포함됩니다. 직접 배포판 개발 버전은 0.5.0 (7)입니다. [버전별 변경 사항](docs/app-store/next-update.md) · [1.4.0 (19) 심사 접수 기록](docs/app-store/submission-status.json)
 
 ![Folder In Bar 앱 아이콘](docs/branding/icon-preview.png)
 

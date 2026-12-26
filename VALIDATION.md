@@ -1,5 +1,17 @@
 # Folder In Bar 검증 기록
 
+## 1.4.0 (19) Mac App Store 심사 제출 (2026-12-26)
+
+10:17 KST에 macOS 앱 한 건을 제출했습니다. App Store Connect의 “1개의 항목 제출됨” 안내와 [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a2d4051c-e8ba-437a-847a-75438a7ea79f)에서 **1.4.0 (19) · 심사 대기 중**을 확인했습니다. [접수 기록](docs/app-store/submission-status.json) · [이전 버전 접수 기록](docs/app-store/submission-17.json)
+
+한국어와 영어(미국) 앱 설명, 업데이트 사항, 심사 메모를 저장했습니다. 기존 스크린샷은 한국어 2장, 영어 1장입니다. 승인 후 모든 사용자에게 자동 출시하며 기존 평가를 유지합니다.
+
+- 소스 커밋은 `25821cd32758a2ad166bad9b8efb4ee839d85a50`입니다. 배포 직전 테스트 142개와 Store 검사에 통과했습니다. 아카이브 전후 96개 입력 파일의 SHA-256이 일치했습니다.
+- `build/AppStore/FolderInBar-1.4.0-19.xcarchive`와 `build/AppStore/export-19/Folder In Bar.pkg`에서 추출한 앱의 arm64 및 x86_64 UUID가 일치했습니다. 설치 패키지 서명과 Apple 배포 서명·팀·프로비저닝 프로필을 검증했고 `script/verify_app_store.py --release`를 통과했습니다.
+- 로컬 배포 PKG의 SHA-256은 `d5ee2e259358f8a4de829fc51ab971a54ea2b747323ddf17652160b7c0d68a06`, 소스 커밋 ZIP의 SHA-256은 `49e88b9e709b500e1e9522269651d6054abf71b5193eaf6b900ef69addbd0483`입니다.
+- 같은 아카이브를 `AppStore/ExportOptions-Upload.plist`로 업로드했습니다. 10:10:37 KST에 Xcode가 Apple의 패키지 처리 시작과 업로드 성공을 보고했습니다.
+- GitHub 호스팅 검사에서 XCTest의 암시적 의존성이 개발 인증서를 요구해 검사 스크립트에 임시 서명을 명시했습니다. 로컬에서 142개 테스트와 Store 검사를 다시 통과했습니다. 앱 코드와 배포 설정에는 변경이 없습니다.
+
 ## 1.4.0 (19) 로컬 개발판 (2026-12-25)
 
 macOS 27.3.1, Xcode 27.3, Apple Silicon 환경에서 1.3.1 변경분을 포함해 검사했습니다. App Store용 버전만 변경했습니다. 직접 배포판 0.5.0 (7)과 공개 Sparkle 피드는 유지했습니다.
@@ -14,7 +26,7 @@ macOS 27.3.1, Xcode 27.3, Apple Silicon 환경에서 1.3.1 변경분을 포함�
 - 일반 UI 테스트에서는 전역 단축키를 등록하지 않습니다. 별도 임시 테스트 빌드에서 테스트 전용 설정과 클립보드로 ⌘C의 복수 URL, ⌥⌘C의 경로 두 줄을 검사했습니다. ⌃⌥⇧⌘7을 등록해 실제 팝업을 닫고 다시 열고 해제했습니다. 독립 실행 검사에서 같은 키의 중복 등록 거부와 해제 후 재등록을 확인했습니다.
 - 로컬 미리보기는 `build/Preview-1.4.0-build19/Folder In Bar.app`입니다. 기존 앱과 설정이 섞이지 않도록 별도 식별자 `com.onebutton.desktop.preview140`을 사용한 arm64 빌드입니다. 코드 서명 검증 후 원본 빌드와 복사본이 일치함을 확인했습니다.
 
-Intel Mac과 이전 macOS에서의 실행, 네트워크 볼륨, 실제 iCloud 미다운로드 파일은 확인하지 않았습니다. App Store 배포 서명·업로드·심사 제출은 진행하지 않았습니다.
+Intel Mac과 이전 macOS에서의 실행, 네트워크 볼륨, 실제 iCloud 미다운로드 파일은 확인하지 않았습니다. 이 단계에서는 로컬 임시 서명으로만 검증했습니다.
 
 ## 1.3.1 (18) 안정성 및 성능 개선 (2026-12-25)
 
@@ -34,7 +46,7 @@ macOS 27.3.1에서 Xcode 27.3으로 검사했습니다. App Store용 개발 빌�
 
 ## 1.3.0 (17) 즐겨찾기, 폴더 트리와 경로 막대 (2026-12-19)
 
-2026년 12월 19일 23:24:42 KST에 Xcode가 업로드 성공을 보고했습니다. App Store Connect에서 빌드 17을 연결해 23:27 KST에 macOS 1.3.0 한 건을 제출했고 [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/e4863c4c-3f6d-402d-9385-c9914e81765f)에서 **심사 대기 중**을 확인했습니다. [접수 기록](docs/app-store/submission-status.json) · [이전 버전 접수 기록](docs/app-store/submission-16.json)
+2026년 12월 19일 23:24:42 KST에 Xcode가 업로드 성공을 보고했습니다. App Store Connect에서 빌드 17을 연결해 23:27 KST에 macOS 1.3.0 한 건을 제출했고 [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/e4863c4c-3f6d-402d-9385-c9914e81765f)에서 **심사 대기 중**을 확인했습니다. [접수 기록](docs/app-store/submission-17.json) · [이전 버전 접수 기록](docs/app-store/submission-16.json)
 
 한국어 및 영어(미국) 앱 설명과 업데이트 사항, 심사 메모를 저장했습니다. 기존 스크린샷은 한국어 2장, 영어 1장입니다. 승인 후 모든 사용자에게 자동 출시하며 기존 평가를 유지합니다. GitHub Pages에 게시된 개인정보 처리방침과 지원 페이지는 저장소의 HTML 두 파일과 일치했습니다.
 
