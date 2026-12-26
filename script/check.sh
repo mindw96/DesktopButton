@@ -4,8 +4,10 @@ cd "$(dirname "$0")/.."
 
 # Keep the XCTest host outside Documents and cloud-backed checkouts.
 data="$HOME/Library/Developer/Xcode/DerivedData/FolderInBar-Checks"
+# XCTest can also build the Store target through implicit dependencies.
 options=(-project OneButton.xcodeproj -derivedDataPath "$data"
          -clonedSourcePackagesDirPath "$PWD/build/SourcePackages"
+         CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
          -disableAutomaticPackageResolution -destination "platform=macOS,arch=$(uname -m)")
 
 # Older hosted SDKs cannot compile the PhotosUI APIs even behind #available.
@@ -22,6 +24,5 @@ xcodebuild "${options[@]}" -scheme OneButton -configuration Debug \
     -only-testing:OneButtonTests test
 
 # Verify the Store binary and resources with an ad hoc signature, without team credentials.
-xcodebuild "${options[@]}" -scheme FolderInBarAppStore -configuration Release \
-    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
+xcodebuild "${options[@]}" -scheme FolderInBarAppStore -configuration Release build
 python3 -E script/verify_app_store.py "$data/Build/Products/AppStore/Release/Folder In Bar.app"
