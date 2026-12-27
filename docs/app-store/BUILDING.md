@@ -42,7 +42,7 @@ xcodebuild -exportArchive \
 
 `AppStore/ExportOptions.plist`는 `method=app-store-connect`, `destination=export`, 자동 서명을 사용합니다. 버전과 build 번호를 자동 변경하지 않습니다. 제출 버전이 바뀌면 `project.yml`의 Store target 버전과 경로를 함께 갱신하세요.
 
-Store 개발 빌드의 출력은 DerivedData의 `Build/Products/AppStore/Debug/Folder In Bar.app`입니다. 같은 빌드 폴더에서 scheme을 바꾸어도 직접 배포판의 Sparkle 파일이 섞이지 않도록 출력 경로를 분리합니다. Archive 안의 앱 경로는 `Products/Applications/Folder In Bar.app`입니다.
+Store 개발 빌드의 출력은 DerivedData의 `Build/Products/AppStore/Debug/Folder In Bar Store.app`입니다. 같은 빌드 폴더에서 scheme을 바꾸어도 직접 배포판의 Sparkle 파일이 섞이지 않도록 출력 경로를 분리합니다. Archive 안의 앱 경로는 `Products/Applications/Folder In Bar.app`입니다.
 
 ## 배포 산출물 확인
 

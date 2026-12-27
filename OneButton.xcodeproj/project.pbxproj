@@ -1076,8 +1076,8 @@
 				);
 				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.onebutton.desktop;
-				PRODUCT_MODULE_NAME = OneButton;
-				PRODUCT_NAME = "Folder In Bar";
+				PRODUCT_MODULE_NAME = FolderInBarAppStore;
+				PRODUCT_NAME = "Folder In Bar Store";
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) APP_STORE";
 			};
@@ -1165,7 +1165,7 @@
 				);
 				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.onebutton.desktop;
-				PRODUCT_MODULE_NAME = OneButton;
+				PRODUCT_MODULE_NAME = FolderInBarAppStore;
 				PRODUCT_NAME = "Folder In Bar";
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) APP_STORE";
