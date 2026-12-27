@@ -188,7 +188,7 @@ final class MenuSessionTests: XCTestCase {
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try FileManager.default.removeItem(at: root) }
         let image = root.appendingPathComponent("same.png")
-        try Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=")!.write(to: image)
+        try Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=")!.write(to: image)
         try Data("sample".utf8).write(to: folder.appendingPathComponent("notes.txt"))
         let suite = "menu-session-tests-" + UUID().uuidString
         addTeardownBlock { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }

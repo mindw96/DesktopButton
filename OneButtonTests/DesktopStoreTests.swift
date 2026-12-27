@@ -24,10 +24,14 @@ final class DesktopStoreTests: XCTestCase {
         }
         await store.refresh()
         let items = store.items
-        XCTAssertEqual(Set(items.map(\.name)), Set(["문서 2.txt", "문서 10.txt", "자료", "Sample.app"]))
-        XCTAssertLessThan(items.firstIndex { $0.name == "문서 2.txt" }!, items.firstIndex { $0.name == "문서 10.txt" }!)
-        XCTAssertEqual(items.first { $0.name == "자료" }?.isDirectory, true)
-        XCTAssertEqual(items.first { $0.name == "Sample.app" }?.isDirectory, false)
+        // Finder display names can omit extensions, including .app on hosted runners.
+        let names = items.map { $0.url.lastPathComponent }
+        XCTAssertEqual(Set(names), Set(["문서 2.txt", "문서 10.txt", "자료", "Sample.app"]))
+        let two = try XCTUnwrap(names.firstIndex(of: "문서 2.txt"))
+        let ten = try XCTUnwrap(names.firstIndex(of: "문서 10.txt"))
+        XCTAssertLessThan(two, ten)
+        XCTAssertEqual(items.first { $0.url.lastPathComponent == "자료" }?.isDirectory, true)
+        XCTAssertEqual(items.first { $0.url.lastPathComponent == "Sample.app" }?.isDirectory, false)
     }
 
     func testMissingDirectoryThrowsInsteadOfReturningAnEmptyList() {
