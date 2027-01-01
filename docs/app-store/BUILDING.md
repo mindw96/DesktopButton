@@ -5,7 +5,7 @@ Mac App Store판은 **`FolderInBarAppStore` scheme**으로 빌드합니다. App 
 | 구분 | Mac App Store | GitHub 직접 배포 |
 | --- | --- | --- |
 | Scheme | `FolderInBarAppStore` | `OneButton` |
-| 버전 | [1.5.0 (20) 제출 준비](1.5.0.md), [1.4.0 (19) 접수](submission-status.json) | 0.4.0 (6), 공개됨 |
+| 버전 | [1.5.0 (20) 심사 접수](submission-status.json), [1.4.0 (19) 승인](submission-19.json) | 0.4.0 (6), 공개됨 |
 | 파일 드래그 | 복수 파일 지원 | 공개 0.4.0에는 미포함, 현재 소스에는 포함 |
 | 업데이트 | App Store | Sparkle |
 | 서명·패키지 | Store 배포 서명·프로필, 서명된 PKG | Developer ID, 공증·staple, ZIP·DMG |

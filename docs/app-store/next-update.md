@@ -1,6 +1,6 @@
 # Mac App Store 1.4.0 (19) 심사 제출
 
-macOS 13 이상 · 2026년 12월 26일 10:10:37 KST에 업로드하고 10:17 KST에 심사를 신청했습니다. [접수 기록](submission-status.json) · [빌드 및 업로드 방법](BUILDING.md) · [검증 기록](../../VALIDATION.md)
+macOS 13 이상 · 2026년 12월 26일 10:10:37 KST에 업로드하고 10:17 KST에 심사를 신청했습니다. [접수 기록](submission-19.json) · [빌드 및 업로드 방법](BUILDING.md) · [검증 기록](../../VALIDATION.md)
 
 ### 한국어 업데이트 설명
 

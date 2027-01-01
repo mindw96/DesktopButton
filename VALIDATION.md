@@ -1,8 +1,16 @@
 # Folder In Bar 검증 기록
 
+## 1.5.0 (20) Mac App Store 심사 제출 (2027-01-02)
+
+- 00:44:20 KST에 Xcode가 1.5.0 (20) 업로드 성공을 보고했습니다. Apple 처리 후 한국어와 영어(미국) 업데이트 설명, 심사 메모, 기존 스크린샷(한국어 2장, 영어 1장)과 빌드 20을 확인했습니다. 승인 후 모든 사용자에게 자동 출시, 기존 평가 유지로 설정했습니다.
+- 00:48 KST에 macOS 앱 한 건을 제출했습니다. App Store Connect의 “1개의 항목 제출됨” 안내와 [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/2bacc579-e4ca-40ed-96e5-815385c068ab)에서 **1.5.0 (20) · 심사 대기 중**을 확인했습니다. [빌드 20 접수 기록](docs/app-store/submission-status.json) · [빌드 19 접수 기록](docs/app-store/submission-19.json)
+- 앱 소스는 [30d8826](https://github.com/mindw96/DesktopButton/commit/30d882661b7bac683cae6f8639a59ba3a4b45a98)입니다. 로컬 소스 사본은 `.test-artifacts/submit-20/build20-sources.zip`입니다. 제출 전 Mac에서 `./script/check.sh`로 테스트 185개 및 Store 번들 검사를 통과했습니다.
+- [GitHub Actions](https://github.com/mindw96/DesktopButton/actions/runs/53161009855)에서도 185개 테스트와 Store 1.5.0 (20) 번들 검사가 통과했습니다. SDK 26.5의 Darwin 모듈에서 누락된 `removefile.h`를 해당 SDK의 검사 과정에서만 명시적으로 불러옵니다. 앱 소스와 업로드한 바이너리에는 변경이 없습니다.
+- GitHub Pages의 [배포](https://github.com/mindw96/DesktopButton/actions/runs/53160541662)가 완료된 뒤 [개인정보 처리방침](https://mindw96.github.io/DesktopButton/privacy.html)과 [고객 지원](https://mindw96.github.io/DesktopButton/support.html) 두 URL의 HTTP 200과 원본 파일 일치를 확인했습니다.
+
 ## 1.5.0 (20) 통합판 제출 준비 (2027-01-02)
 
-기존 1.5.0 개발판에 1.6.0과 1.7.0으로 계획한 기능을 합쳤습니다. 마지막 제출 기록과 GitHub 공개 배포본은 변경하지 않았습니다. [업데이트 설명과 심사 메모](docs/app-store/1.5.0.md)
+기존 1.5.0 개발판에 1.6.0과 1.7.0으로 계획한 기능을 합쳤습니다. GitHub 직접 배포본은 유지했습니다. [업데이트 설명과 심사 메모](docs/app-store/1.5.0.md)
 
 ### 자동 검사와 실제 화면
 
@@ -17,7 +25,7 @@
 - Apple Silicon용 로컬 미리보기는 `build/Preview-1.5.0-build20-combined/Folder In Bar.app`입니다. 별도 식별자 `com.onebutton.desktop.preview150combined`로 기존 미리보기와 분리하고 서명을 검사했습니다.
 - `build/AppStore/FolderInBar-1.5.0-20.xcarchive`에서 `AppStore/ExportOptions.plist`의 로컬 내보내기 설정으로 `build/AppStore/export-20/Folder In Bar.pkg`를 생성했습니다. 설치 패키지 서명과 추출한 앱의 `script/verify_app_store.py --release` 검사를 통과했습니다. Apple Distribution 서명, 팀과 프로필, 샌드박스, 사용자 선택 파일 읽기·쓰기, 개인정보 manifest, Sparkle 및 이름 변경 helper 제외를 검사했습니다.
 - 아카이브·dSYM·PKG 앱의 UUID가 양쪽 아키텍처에서 일치했습니다. arm64는 `DFD98FE5-CF62-35B7-BD04-87A7CDB7C4C2`, x86_64는 `31F86862-3AD1-393D-943D-0CB72150BC87`입니다. PKG의 SHA-256은 `08c0aac943ad4446d3d3fb36939e08b235d03871246826fb49305b223118bea4`입니다.
-- 패키지의 한영 리소스에서 변경된 문자열 57개와 단축어 문구 5개씩을 원문과 대조했습니다. App Intents 메타데이터에서 동작 5개와 즐겨찾기 유형을 확인했습니다. App Store Connect 업로드와 심사 제출, GitHub 원격 반영과 Pages 게시는 진행하지 않았습니다.
+- 패키지의 한영 리소스에서 변경된 문자열 57개와 단축어 문구 5개씩을 원문과 대조했습니다. App Intents 메타데이터에서 동작 5개와 즐겨찾기 유형을 확인했습니다. 이후 업로드와 제출, Pages 게시 결과는 위 접수 기록에 정리했습니다.
 
 ## 1.5.0 (20) 로컬 개발판 (2026-12-27)
 
@@ -30,7 +38,7 @@
 
 ## 1.4.0 (19) Mac App Store 심사 제출 (2026-12-26)
 
-10:17 KST에 macOS 앱 한 건을 제출했습니다. App Store Connect의 “1개의 항목 제출됨” 안내와 [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a2d4051c-e8ba-437a-847a-75438a7ea79f)에서 **1.4.0 (19) · 심사 대기 중**을 확인했습니다. [접수 기록](docs/app-store/submission-status.json) · [이전 버전 접수 기록](docs/app-store/submission-17.json)
+10:17 KST에 macOS 앱 한 건을 제출했습니다. App Store Connect의 “1개의 항목 제출됨” 안내와 [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a2d4051c-e8ba-437a-847a-75438a7ea79f)에서 **1.4.0 (19) · 심사 대기 중**을 확인했습니다. [접수 기록](docs/app-store/submission-19.json) · [이전 버전 접수 기록](docs/app-store/submission-17.json)
 
 한국어와 영어(미국) 앱 설명, 업데이트 사항, 심사 메모를 저장했습니다. 기존 스크린샷은 한국어 2장, 영어 1장입니다. 승인 후 모든 사용자에게 자동 출시하며 기존 평가를 유지합니다.
 

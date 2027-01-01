@@ -1,6 +1,6 @@
 # 폴더인바 (Folder In Bar)
 
-**Mac App Store용 개발판은 1.5.0 (20)**입니다. 마지막으로 Apple 심사에 제출한 버전은 1.4.0 (19)입니다. 직접 배포판 개발 버전은 0.5.0 (7)입니다. [1.5.0 업데이트 설명과 심사 메모](docs/app-store/1.5.0.md) · [1.4.0 (19) 심사 접수 기록](docs/app-store/submission-status.json)
+**Mac App Store 1.5.0 (20)**을 2027년 1월 2일 00:48 KST에 제출하고 [심사 대기 중](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/2bacc579-e4ca-40ed-96e5-815385c068ab) 상태를 확인했습니다. 이전 버전은 1.4.0 (19)이고 직접 배포판 개발 버전은 0.5.0 (7)입니다. [1.5.0 업데이트 설명과 심사 메모](docs/app-store/1.5.0.md) · [심사 접수 기록](docs/app-store/submission-status.json)
 
 ![Folder In Bar 앱 아이콘](docs/branding/icon-preview.png)
 
