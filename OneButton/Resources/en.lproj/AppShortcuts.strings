@@ -1,3 +1,5 @@
 "Show my folder in ${applicationName}" = "Show my folder in ${applicationName}";
 "Show images modified today in ${applicationName}" = "Show images modified today in ${applicationName}";
 "Show PDFs in ${applicationName}" = "Show PDFs in ${applicationName}";
+"Open ${favorite} in ${applicationName}" = "Open ${favorite} in ${applicationName}";
+"Show recently added files in ${applicationName}" = "Show recently added files in ${applicationName}";

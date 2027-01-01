@@ -20,6 +20,7 @@ final class GlobalShortcutTests: XCTestCase {
         let copyPath = try XCTUnwrap(ShortcutKey(code: 8, flags: [.command, .option]))
         XCTAssertFalse(shortcut.save(sidebar))
         XCTAssertFalse(shortcut.save(copyPath))
+        XCTAssertFalse(shortcut.save(try XCTUnwrap(ShortcutKey(code: 45, flags: [.command, .shift]))))
         XCTAssertNil(shortcut.current)
     }
 

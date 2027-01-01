@@ -6,6 +6,9 @@ import PhotosUI
 @MainActor
 final class MenuSession: ObservableObject {
     let photos: PhotoAttachments
+    let shelf: AttachmentShelf
+    @Published var isPinned = false
+    @Published var transfer: PendingTransfer?
     let picker = PhotoPickerPresenter()
     let preview = FilePreview()
     let shortcut = GlobalShortcut()
@@ -22,6 +25,7 @@ final class MenuSession: ObservableObject {
     init(store: DesktopStore, photos: PhotoAttachments? = nil) {
         self.photos = photos ?? PhotoAttachments()
         self.store = store
+        self.shelf = AttachmentShelf(store: store)
         sharing.onError = { [weak store] in store?.reportError($0) }
         preview.onError = { [weak store] in store?.reportError($0, persist: true) }
     }
@@ -42,7 +46,7 @@ final class MenuSession: ObservableObject {
                 await self.store.setFilter(requested)
             }
             // A cancelled date lookup can roll back Today. Never replace an edit made meanwhile.
-            if requested.modifiedToday && self.filter == requested && !self.store.filter.modifiedToday {
+            if requested.usesDates && self.filter == requested && !self.store.filter.usesDates {
                 self.filter = self.store.filter
             }
         }
@@ -118,17 +122,28 @@ final class MenuSession: ObservableObject {
         }
     }
 
-    // The two sources have separate trust boundaries. Never export a partial selection.
-    func exportURLs(files: [DesktopItem], expectedCount: Int, includePhotos: Bool) -> [URL] {
-        guard files.count == expectedCount, !store.isFilteringDates, store.filter == filter else { return [] }
-        let urls = files.isEmpty ? [] : store.dragURLs(for: files)
-        guard urls.count == files.count else { return [] }
+    // Explicit staging isolates attachments from incidental clicks while browsing.
+    func attachmentFiles(selection: @autoclosure () -> [DesktopItem]) -> [DesktopItem] {
+        shelf.files.isEmpty ? selection() : shelf.files
+    }
+
+    func exportURLs(files: [DesktopItem], expectedCount: Int, includePhotos: Bool,
+                    forPreview: Bool = false) -> [URL] {
+        let urls: [URL]
+        if !shelf.files.isEmpty {
+            guard let validated = shelf.validatedURLs() else { return [] }
+            urls = validated
+        } else {
+            guard files.count == expectedCount, !store.isFilteringDates, store.filter == filter else { return [] }
+            urls = files.isEmpty ? [] : store.dragURLs(for: files)
+            guard urls.count == files.count else { return [] }
+        }
         guard includePhotos else { return urls }
         guard let photoURLs = photos.validatedURLs(), !photoURLs.isEmpty else {
             store.reportError(String(localized: "Check the photos before sharing."))
             return []
         }
-        photos.markExported()
+        if !forPreview { photos.markExported() }
         return urls + photoURLs
     }
 }

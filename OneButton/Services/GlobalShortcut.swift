@@ -36,6 +36,7 @@ struct ShortcutKey: Equatable {
 
     var reservedByApp: Bool {
         (code == kVK_ANSI_S && modifiers == [.command, .control])
+            || (code == kVK_ANSI_N && modifiers == [.command, .shift])
             || (code == kVK_ANSI_C && modifiers == [.command, .option])
     }
 }

@@ -30,6 +30,7 @@ struct FolderSidebar: View {
                     row(store.primaryName ?? String(localized: "Main Folder"), symbol: "house",
                         selected: store.location.favoriteID == nil, action: { navigate(.root(nil)) })
                         .accessibilityIdentifier("desktop.primary")
+                        .background { DropSite(location: FolderLocation()) }
 
                     HStack {
                         section("Favorites")
@@ -101,6 +102,7 @@ struct FolderSidebar: View {
         .help(favorite.path)
         .accessibilityHint(favorite.path)
         .accessibilityIdentifier("desktop.favorite.\(favorite.name)")
+        .background { DropSite(location: FolderLocation(favoriteID: id)) }
         .contextMenu {
             moveActions(id, at: index, order: order)
             if order.count > 1 { Divider() }
@@ -221,6 +223,7 @@ private struct FolderBranch: View {
                     .padding(.trailing, 4)
                     .background(current ? Color.accentColor.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 5))
                     .id(step.identity)
+                    .background { DropSite(location: folder) }
                     if open {
                         FolderBranch(store: store, parent: folder, openFolders: $openFolders, navigate: navigate)
                     }

@@ -7,9 +7,10 @@ struct FavoriteFolder: Identifiable, Equatable, Codable {
     let bookmark: Data
 }
 
-struct FolderStep: Hashable, Sendable {
+struct FolderStep: Hashable, Sendable, Codable {
     let name: String
     let identity: FileIdentity
+    var isHidden = false
 }
 
 @MainActor
@@ -60,19 +61,21 @@ final class DesktopAccess {
     }
 
     func loadFolder(for sort: DesktopSort = .name, includeModifiedDate: Bool = false,
-                    path: [FolderStep] = []) async throws -> DesktopSnapshot? {
+                    path: [FolderStep] = [], includeHidden: Bool = false) async throws -> DesktopSnapshot? {
         try await withFolderAccess { url, identity in
             try await Self.snapshot(of: url, identity: identity, sort: sort,
-                                    includeModifiedDate: includeModifiedDate, path: path)
+                                    includeModifiedDate: includeModifiedDate, path: path, includeHidden: includeHidden)
         }
     }
 
     @concurrent
-    private nonisolated static func snapshot(of root: URL, identity: String, sort: DesktopSort,
-                                             includeModifiedDate: Bool, path: [FolderStep] = []) async throws -> DesktopSnapshot {
+    nonisolated static func snapshot(of root: URL, identity: String, sort: DesktopSort,
+                                     includeModifiedDate: Bool, path: [FolderStep] = [],
+                                     includeHidden: Bool = false) async throws -> DesktopSnapshot {
         try Task.checkCancellation()
         let url = try folder(at: path, in: root, identity: identity)
-        let items = try DesktopItem.contents(of: url, for: sort, includeModifiedDate: includeModifiedDate)
+        let items = try DesktopItem.contents(of: url, for: sort, includeModifiedDate: includeModifiedDate,
+                                             includeHidden: includeHidden)
         try Task.checkCancellation()
         _ = try folder(at: path, in: root, identity: identity)
         return (url, items)
@@ -110,7 +113,8 @@ final class DesktopAccess {
         return try target.pathComponents.dropFirst(root.pathComponents.count).map { name in
             folder.appendPathComponent(name, isDirectory: true)
             guard let identity = FileIdentity(folder), Self.isBrowsable(folder) else { throw AccessError.changedFolder }
-            return FolderStep(name: name, identity: identity)
+            let hidden = try? folder.resourceValues(forKeys: [.isHiddenKey]).isHidden
+            return FolderStep(name: name, identity: identity, isHidden: name.hasPrefix(".") || hidden == true)
         }
     }
 
@@ -208,14 +212,16 @@ final class DesktopAccess {
         }
     }
 
-    func connect(_ url: URL, for sort: DesktopSort, includeModifiedDate: Bool) async throws -> DesktopSnapshot {
+    func connect(_ url: URL, for sort: DesktopSort, includeModifiedDate: Bool,
+                 includeHidden: Bool = false) async throws -> DesktopSnapshot {
         // NSOpenPanel starts this scope; keep it only after the new connection succeeds.
         var connected = false
         defer {
             if !connected { url.stopAccessingSecurityScopedResource() }
         }
         guard favoriteID == nil, let identity = Self.folderIdentity(at: url) else { throw AccessError.invalidFolder }
-        let snapshot = try await Self.snapshot(of: url, identity: identity, sort: sort, includeModifiedDate: includeModifiedDate)
+        let snapshot = try await Self.snapshot(of: url, identity: identity, sort: sort,
+                                               includeModifiedDate: includeModifiedDate, includeHidden: includeHidden)
         let bookmark = try url.bookmarkData(
             options: [.withSecurityScope],
             includingResourceValuesForKeys: nil,
@@ -457,5 +463,43 @@ final class DesktopAccess {
                 return String(localized: "Could not move \(failed) of \(total) items to the Trash.\n\(name): \(detail)")
             }
         }
+    }
+}
+
+extension DesktopAccess {
+    func paste(_ contents: ClipboardFiles, in folder: URL, path: [FolderStep]) async throws {
+        guard hasWritableBookmark else { throw ClipboardFiles.Problem.readOnly }
+        let saved = try await withFolderAccess { root, identity in
+            try await contents.save(in: folder) {
+                let current = try Self.folder(at: path, in: root, identity: identity)
+                guard current.standardizedFileURL == folder.standardizedFileURL else { throw AccessError.changedFolder }
+            }
+            return true
+        }
+        guard saved == true else { throw AccessError.permissionDenied }
+    }
+}
+
+extension DesktopAccess {
+    func perform(_ operation: FolderOperation, on files: [DesktopItem], from source: DesktopAccess,
+                 sourcePath: [FolderStep], targetPath: [FolderStep]) async throws -> [FileSelectionKey] {
+        guard hasWritableBookmark else { throw AccessError.permissionDenied }
+        if case .move = operation, !source.hasWritableBookmark { throw AccessError.permissionDenied }
+        // Retain both scopes until all staging and publication have finished, even after a spring-loaded switch.
+        let result = try await withFolderAccess { targetRoot, targetID in
+            let target = try Self.folder(at: targetPath, in: targetRoot, identity: targetID)
+            let input = files.isEmpty ? self : source
+            let path = files.isEmpty ? targetPath : sourcePath
+            guard let keys = try await input.withFolderAccess({ sourceRoot, sourceID in
+                let origin = try Self.folder(at: path, in: sourceRoot, identity: sourceID)
+                return try await operation.run(files, from: origin, to: target) {
+                    _ = try Self.folder(at: targetPath, in: targetRoot, identity: targetID)
+                    _ = try Self.folder(at: path, in: sourceRoot, identity: sourceID)
+                }
+            }) else { throw AccessError.permissionDenied }
+            return keys
+        }
+        guard let result else { throw AccessError.permissionDenied }
+        return result
     }
 }

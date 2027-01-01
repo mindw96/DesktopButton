@@ -1,10 +1,11 @@
 import AppKit
 
 enum FileCommand: Equatable {
-    case open, openWith(URL?), preview, copy, copyPath, rename
+    case open, openWith(URL?), preview, addToShelf, copy, copyImage, copyPath, rename
+    case duplicate, compress, transfer(FolderLocation), showParent, download
 
     @MainActor
-    static func menu(for files: [DesktopItem], perform: @escaping (FileCommand) -> Void) -> NSMenu {
+    static func menu(for files: [DesktopItem], store: DesktopStore, perform: @escaping (FileCommand) -> Void) -> NSMenu {
         let menu = NSMenu()
         if files.count == 1, let item = files.first {
             menu.addItem(ActionItem(String(localized: "Open")) { perform(.open) })
@@ -29,12 +30,40 @@ enum FileCommand: Equatable {
         }
         menu.addItem(ActionItem(String(localized: "Quick Look")) { perform(.preview) })
         menu.addItem(.separator())
+        let add = ActionItem(String(localized: "Add to Attachments"), key: "b") { perform(.addToShelf) }
+        add.setAccessibilityIdentifier("desktop.attachments.add")
+        menu.addItem(add)
         menu.addItem(ActionItem(String(localized: "Copy"), key: "c") { perform(.copy) })
+        if files.count == 1, let file = files.first, ClipboardFiles.canCopyImage(file) {
+            menu.addItem(ActionItem(String(localized: "Copy Image")) { perform(.copyImage) })
+        }
         let path = ActionItem(String(localized: "Copy Path"), key: "c") { perform(.copyPath) }
         path.keyEquivalentModifierMask = [.command, .option]
         menu.addItem(path)
-        if files.count == 1 {
-            menu.addItem(ActionItem(String(localized: "Rename…")) { perform(.rename) })
+        if files.count == 1, let item = files.first, item.isDownloadPending {
+            menu.addItem(ActionItem(String(localized: "Download Now")) { perform(.download) })
+        }
+        if files.contains(where: store.isNested) {
+            if files.count == 1 {
+                let parent = ActionItem(String(localized: "Show Containing Folder")) { perform(.showParent) }
+                parent.setAccessibilityIdentifier("desktop.show-parent")
+                menu.addItem(parent)
+            }
+        } else {
+            if files.count == 1 {
+                menu.addItem(ActionItem(String(localized: "Rename…")) { perform(.rename) })
+            }
+            menu.addItem(ActionItem(String(localized: "Duplicate"), key: "d") { perform(.duplicate) })
+            menu.addItem(ActionItem(String(localized: "Compress to ZIP")) { perform(.compress) })
+            let targets = store.transferDestinations(excluding: files)
+            if !targets.isEmpty {
+                let title = String(localized: "Copy or Move To")
+                let submenu = NSMenu(title: title)
+                for target in targets {
+                    submenu.addItem(ActionItem(store.title(for: target)) { perform(.transfer(target)) })
+                }
+                menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = submenu
+            }
         }
         menu.addItem(.separator())
         return menu

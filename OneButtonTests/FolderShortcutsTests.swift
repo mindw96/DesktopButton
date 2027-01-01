@@ -10,15 +10,15 @@ final class FolderShortcutsTests: XCTestCase {
         router.request(ShowPDFsIntent.filter)
         router.request(ShowImagesModifiedTodayIntent.filter)
 
-        router.install { received.append($0) }
-        router.install { received.append($0) }
+        router.install { filter, _ in received.append(filter) }
+        router.install { filter, _ in received.append(filter) }
         XCTAssertEqual(received, [FolderFilter(kind: .images, modifiedToday: true)])
     }
 
     func testWarmLaunchReopensEvenForSameFilterAndPlainActionClearsFilters() {
         let router = FolderShortcutRouter()
         var received: [FolderFilter] = []
-        router.install { received.append($0) }
+        router.install { filter, _ in received.append(filter) }
         XCTAssertTrue(received.isEmpty)
 
         router.request(ShowPDFsIntent.filter)
@@ -28,10 +28,22 @@ final class FolderShortcutsTests: XCTestCase {
     }
 
     func testShortcutsShowTheAppOnTheAuthenticatedMac() {
-        XCTAssertEqual(FolderShortcuts.appShortcuts.count, 3)
+        XCTAssertEqual(FolderShortcuts.appShortcuts.count, 5)
         checkPresentation(ShowConnectedFolderIntent.self)
         checkPresentation(ShowImagesModifiedTodayIntent.self)
         checkPresentation(ShowPDFsIntent.self)
+        checkPresentation(ShowFavoriteIntent.self)
+        checkPresentation(ShowRecentlyAddedIntent.self)
+    }
+
+    func testColdFavoriteRouteCarriesIdentityButDoesNotAffectOtherActions() {
+        let router = FolderShortcutRouter()
+        router.request(FolderFilter(), favoriteID: "root-42")
+        var ids: [String?] = []
+        router.install { _, id in ids.append(id) }
+        router.request(ShowRecentlyAddedIntent.filter)
+        XCTAssertEqual(ids, ["root-42", nil])
+        XCTAssertEqual(ShowRecentlyAddedIntent.filter.date, .recentlyAdded)
     }
 
     private func checkPresentation<Action: AppIntent>(_ action: Action.Type) {

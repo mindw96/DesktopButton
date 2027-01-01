@@ -102,6 +102,19 @@ final class PhotoAttachmentsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: source), png)
     }
 
+    func testExportFromQuickLookKeepsOnlyTheDisplayedPhoto() async throws {
+        let (source, cache) = try makeFixture()
+        let photos = PhotoAttachments(directory: cache, gracePeriod: 0.7)
+        try await photos.addFixture(source)
+        try await photos.addFixture(source)
+        let urls = try XCTUnwrap(photos.validatedURLs())
+        photos.markExported(urls[1])
+        photos.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: urls[0].path))
+        XCTAssertEqual(try Data(contentsOf: urls[1]), png)
+        try await waitUntil { !FileManager.default.fileExists(atPath: urls[1].path) }
+    }
+
     func testNewSessionSkipsActiveCopiesAndReclaimsAbandonedOnes() async throws {
         let (source, cache) = try makeFixture()
         var original: PhotoAttachments? = PhotoAttachments(directory: cache)

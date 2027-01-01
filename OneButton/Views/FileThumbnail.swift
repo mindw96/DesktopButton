@@ -2,6 +2,17 @@ import QuickLookThumbnailing
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct CloudDownloadBadge: View {
+    var body: some View {
+        Image(systemName: "icloud.and.arrow.down")
+            .font(.caption2.weight(.semibold))
+            .padding(2)
+            .background(.regularMaterial, in: Capsule())
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 struct FileThumbnail<Fallback: View>: View {
     let item: DesktopItem
     let size: CGFloat
@@ -11,8 +22,9 @@ struct FileThumbnail<Fallback: View>: View {
     @State private var loaded: (key: FileSelectionKey, image: CGImage)?
 
     var body: some View {
-        Group {
-            if let loaded, loaded.key == item.selectionKey {
+        let key = item.isDirectory || item.isDownloadPending ? nil : item.selectionKey
+        return Group {
+            if let loaded, loaded.key == key {
                 Image(decorative: loaded.image, scale: scale).resizable().scaledToFit()
             } else {
                 fallback()
@@ -20,8 +32,8 @@ struct FileThumbnail<Fallback: View>: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
-        .task(id: Request(key: item.selectionKey, pixels: size * scale, revision: revision), priority: .utility) {
-            guard !item.isDirectory, let key = item.selectionKey else { loaded = nil; return }
+        .task(id: Request(key: key, pixels: size * scale, revision: revision), priority: .utility) {
+            guard let key else { loaded = nil; return }
             let result = await ThumbnailLoader.image(for: key, pixels: size * scale)
             if !Task.isCancelled { loaded = result.map { (key, $0) } }
         }
@@ -35,6 +47,10 @@ struct FileThumbnail<Fallback: View>: View {
 }
 
 enum ThumbnailLoader {
+    private static let documents: Set<String> = [
+        "pages", "numbers", "key", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf"
+    ]
+
     @MainActor private static let cache: NSCache<NSString, CGImage> = {
         let cache = NSCache<NSString, CGImage>()
         cache.countLimit = 192
@@ -44,8 +60,14 @@ enum ThumbnailLoader {
 
     @concurrent
     static func cacheKey(for key: FileSelectionKey, pixels: CGFloat) async -> String? {
-        guard !Task.isCancelled, key.url.isFileURL, let type = UTType(filenameExtension: key.url.pathExtension),
-              type.conforms(to: .image) || type.conforms(to: .pdf) else { return nil }
+        guard !Task.isCancelled, key.url.isFileURL else { return nil }
+        let ext = key.url.pathExtension.lowercased()
+        if !documents.contains(ext) {
+            guard let type = UTType(filenameExtension: ext),
+                  type.conforms(to: .image) || type.conforms(to: .pdf) ||
+                  type.conforms(to: .movie) || type.conforms(to: .video)
+            else { return nil }
+        }
         // Never hydrate File Provider placeholders or follow links during passive browsing.
         var info = stat()
         guard lstat(key.url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,

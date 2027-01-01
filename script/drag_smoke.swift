@@ -65,7 +65,8 @@ func stopDragApp(_ app: NSRunningApplication) {
     if !until(3, { kill(pid, 0) != 0 }) { app.forceTerminate() }
 }
 
-func dragFile(_ element: AXUIElement, to end: CGPoint, sourcePID: pid_t, cancel: Bool = false) throws {
+func dragFile(_ element: AXUIElement, to end: CGPoint, sourcePID: pid_t, cancel: Bool = false,
+              hover: TimeInterval = 0) throws {
     let frame = try observedFrame(element)
     let start = CGPoint(x: frame.midX, y: frame.midY)
     try requirePointOnDisplay(start)
@@ -91,6 +92,10 @@ func dragFile(_ element: AXUIElement, to end: CGPoint, sourcePID: pid_t, cancel:
         let fraction = CGFloat(step) / 28
         point = CGPoint(x: start.x + (end.x - start.x) * fraction,
                         y: start.y + (end.y - start.y) * fraction)
+        try post(.leftMouseDragged, at: point)
+    }
+    if hover > 0 {
+        pumpRunLoop(hover)
         try post(.leftMouseDragged, at: point)
     }
     if cancel {
@@ -226,8 +231,9 @@ func connectTestFolder(_ folder: URL, source: NSRunningApplication, sourceURL: U
     try require(until(5) { identified(control, in: sourceAX) != nil }, "Missing \(control)")
     try press(identified(control, in: sourceAX), control)
     try require(until(5) { pickerButton() != nil }, "Folder picker did not appear")
-    try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier,
-                "Source app is not frontmost; no path typed")
+    try require(until(4) {
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier && pickerButton() != nil
+    }, "Source app is not frontmost; no path typed")
     try key(5, to: source.processIdentifier, flags: [.maskCommand, .maskShift], system: true)
     pumpRunLoop(0.5)
     var field: AXUIElement?

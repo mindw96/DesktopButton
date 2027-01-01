@@ -24,8 +24,9 @@ enum DesktopSort: String, CaseIterable, Sendable {
         }
     }
 
-    func sorted(_ items: [DesktopItem], direction: DesktopSortDirection) -> [DesktopItem] {
+    func sorted(_ items: [DesktopItem], direction: DesktopSortDirection, foldersFirst: Bool = false) -> [DesktopItem] {
         items.sorted { lhs, rhs in
+            if foldersFirst && lhs.isDirectory != rhs.isDirectory { return lhs.isDirectory }
             let result = compare(lhs, rhs, direction: direction)
             if result != .orderedSame { return result == .orderedAscending }
             let nameOrder = lhs.name.localizedStandardCompare(rhs.name)

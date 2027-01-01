@@ -1,3 +1,4 @@
+import AppIntents
 import Combine
 import SwiftUI
 
@@ -13,6 +14,7 @@ struct OneButtonApp: App {
 @MainActor
 final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var statusItem: NSStatusItem?
+    private var fallbackAnchor: NSPanel?
     private let popover = NSPopover()
     private var store: DesktopStore!
     private var session: MenuSession!
@@ -24,6 +26,10 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
     private var dockIconController: DockIconController!
     private var popoverSize: PopoverSize!
     private var sizeObservation: AnyCancellable?
+    private var pinObservation: AnyCancellable?
+    private var favoritesObservation: AnyCancellable?
+    private var restoreWindow: (() -> Void)?
+    private var closingForPanel = false
     private var outsideClickMonitor: Any?
     private var folderObservation: AnyCancellable?
     private let monitor = FolderMonitor()
@@ -45,11 +51,21 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
         #endif
         store = DesktopStore(defaults: defaults)
         session = MenuSession(store: store)
-        session.picker.willPresent = { [weak self] in self?.popover.performClose(nil) }
+        session.picker.willPresent = { [weak self] in
+            guard let self, self.popover.isShown else { return }
+            self.closingForPanel = true
+            self.popover.close()
+        }
         session.reopen = { [weak self] in self?.showPopover() }
         session.picker.didDismiss = session.reopen
         session.preview.willPresent = session.picker.willPresent
         session.preview.didDismiss = session.reopen
+        session.preview.shouldRestoreAfterOpen = { [weak self] in
+            guard let self else { return false }
+            if self.session.isPinned { return true }
+            self.store.resetHiddenFiles()
+            return false
+        }
         session.shortcut.willPresent = session.picker.willPresent
         session.shortcut.didDismiss = session.reopen
         popoverSize = PopoverSize(defaults: defaults)
@@ -61,7 +77,9 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
             self?.popover.performClose(nil)
         }
         #endif
-        popover.behavior = .transient
+        pinObservation = session.$isPinned.removeDuplicates().sink { [weak self] pinned in
+            self?.applyPin(pinned)
+        }
         popover.animates = false
         popover.delegate = self
         #if APP_STORE
@@ -90,7 +108,15 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
         // clamp each update to the preceding drag sample, including an Esc rollback.
         let host = NSHostingController(rootView: menu)
         host.sizingOptions = []
-        popover.contentViewController = host
+        let container = NSViewController()
+        let receiver = FolderDropView(store: store, session: session)
+        container.view = receiver
+        container.addChild(host)
+        receiver.frame.size = popoverSize.size
+        host.view.frame = receiver.bounds
+        host.view.autoresizingMask = [.width, .height]
+        receiver.addSubview(host.view)
+        popover.contentViewController = container
         popover.contentSize = popoverSize.size
         sizeObservation = popoverSize.$size
             .receive(on: DispatchQueue.main)
@@ -106,11 +132,26 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
             button.image?.isTemplate = true
             button.toolTip = String(localized: "Folder In Bar — Open Connected Folder")
             button.setAccessibilityLabel(String(localized: "Folder In Bar — Folder"))
+            #if DEBUG
+            if isUITesting {
+                let label = "Folder In Bar — UI Test \(ProcessInfo.processInfo.processIdentifier)"
+                button.setAccessibilityLabel(label)
+                button.image?.accessibilityDescription = label
+                button.toolTip = label
+                button.setAccessibilityIdentifier(label)
+            }
+            #endif
             button.target = self
             button.action = #selector(togglePopover)
+            button.addSubview(FolderDropView(store: store, session: session, button: button) { [weak self] in
+                self?.showPopover()
+            })
         }
         statusItem = item
         if allowsSystemServices {
+            favoritesObservation = store.$favorites.removeDuplicates().sink { _ in
+                FolderShortcuts.updateAppShortcutParameters()
+            }
             session.shortcut.start(defaults: defaults, onConflict: { [weak self] message in
                 self?.store.reportError(message, persist: true)
             }) { [weak self] in
@@ -119,9 +160,18 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
                 self.togglePopover(nil)
             }
         }
-        FolderShortcutRouter.shared.install { [weak self] filter in
-            guard let self, !self.session.bringPanelForward() else { return }
-            self.session.prepareShortcut(filter)
+        FolderShortcutRouter.shared.install { [weak self] filter, favoriteID in
+            guard let self, self.store.canNavigate, !self.session.bringPanelForward() else { return }
+            if let favoriteID {
+                guard self.store.prepareFavoriteShortcut(favoriteID) else {
+                    self.store.reportError(String(localized: "Folder Unavailable"), persist: true)
+                    self.showPopover()
+                    return
+                }
+                self.session.resetSearch()
+            } else {
+                self.session.prepareShortcut(filter)
+            }
             NSApp.activate(ignoringOtherApps: true)
             if self.popover.isShown {
                 self.session.apply(filter, refresh: true)
@@ -157,14 +207,39 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
     }
 
     private func showPopover() {
-        guard let button = statusItem?.button, !store.isChoosingFolder,
-              !session.bringPanelForward(), !popover.isShown else { return }
-        fitPopover(to: button.window?.screen)
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        guard !store.isChoosingFolder, !session.bringPanelForward(), !popover.isShown else { return }
+        if let button = statusItem?.button, let window = button.window, !window.frame.isEmpty {
+            fitPopover(to: button.window?.screen)
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        }
+        // A hidden menu bar item can have zero height. Dock and shortcut opens still need an anchor.
+        guard !popover.isShown,
+              let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
+        else { return }
+        let visible = screen.visibleFrame
+        let panel = NSPanel(contentRect: NSRect(x: visible.midX, y: visible.maxY - 2, width: 1, height: 1),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        guard let anchor = panel.contentView else { return }
+        fallbackAnchor = panel
+        panel.orderFrontRegardless()
+        fitPopover(to: screen)
+        popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
+        if !popover.isShown { removeFallbackAnchor() }
+    }
+
+    private func removeFallbackAnchor() {
+        fallbackAnchor?.orderOut(nil)
+        fallbackAnchor = nil
     }
 
     private func fitPopover(to screen: NSScreen?) {
-        guard let screen, let button = statusItem?.button, let window = button.window else { return }
+        guard let screen, let button = fallbackAnchor?.contentView ?? statusItem?.button, let window = button.window else { return }
         let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
         let visible = screen.visibleFrame
         popoverSize.fit(in: CGSize(width: visible.width - 24, height: visible.height - 60),
@@ -185,15 +260,37 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
         return false
     }
 
-    func popoverDidShow(_ notification: Notification) {
+    private func applyPin(_ pinned: Bool) {
+        popover.behavior = pinned ? .applicationDefined : .transient
+        restoreWindow?()
+        restoreWindow = nil
+        guard popover.isShown else { return }
+        if pinned {
+            stopOutsideClickMonitor()
+            guard let window = popover.contentViewController?.view.window else { return }
+            let level = window.level
+            let hides = window.hidesOnDeactivate
+            restoreWindow = { [weak window] in
+                window?.level = level
+                window?.hidesOnDeactivate = hides
+            }
+            window.hidesOnDeactivate = false
+            if level.rawValue < NSWindow.Level.floating.rawValue { window.level = .floating }
+            return
+        }
         // A native menu can leave transient dismissal inactive after returning to the popover.
         if outsideClickMonitor == nil {
             outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
                 matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
             ) { [weak self] _ in
-                self?.popover.performClose(nil)
+                guard let self, !self.session.isPinned else { return }
+                self.popover.performClose(nil)
             }
         }
+    }
+
+    func popoverDidShow(_ notification: Notification) {
+        applyPin(session.isPinned)
         loginItemController.refresh()
         if let window = popover.contentViewController?.view.window {
             NotificationCenter.default.addObserver(self, selector: #selector(popoverScreenChanged(_:)),
@@ -222,7 +319,14 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
     }
 
     @objc private func dayChanged() {
-        if session.filter.modifiedToday { session.apply(session.filter, refresh: true) }
+        if session.filter.usesDates { session.apply(session.filter, refresh: true) }
+    }
+
+    func popoverShouldDetach(_ popover: NSPopover) -> Bool { session.isPinned }
+
+    func popoverDidDetach(_ popover: NSPopover) {
+        // Ordering out a fallback anchor here can close the newly detached window.
+        applyPin(true)
     }
 
     func popoverShouldClose(_ popover: NSPopover) -> Bool {
@@ -233,12 +337,21 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
     }
 
     func popoverDidClose(_ notification: Notification) {
+        removeFallbackAnchor()
         folderObservation = nil
         monitor.stop()
         store.invalidateOpenCompletion()
         popoverSize.finishDrag(commit: false)
         NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeScreenNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: .NSCalendarDayChanged, object: nil)
+        restoreWindow?()
+        restoreWindow = nil
+        if !closingForPanel {
+            session.transfer = nil
+            if session.isPinned { session.isPinned = false }
+            store.resetHiddenFiles()
+        }
+        closingForPanel = false
         stopOutsideClickMonitor()
     }
 
@@ -255,6 +368,7 @@ final class MenuBarController: NSObject, NSApplicationDelegate, NSPopoverDelegat
         stopOutsideClickMonitor()
         monitor.stop()
         session?.shortcut.stop()
+        session?.shelf.clear()
         session?.photos.clear()
         if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
     }

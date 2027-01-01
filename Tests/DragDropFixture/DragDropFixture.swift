@@ -11,12 +11,16 @@ private struct DropResult: Codable {
     var preflightDenied: Bool
     var drops: [ReceivedFile] = []
     var sourceMasks: [UInt] = []
+    var copySent: Bool?
     var error: String?
 }
 
-private final class DropView: NSView {
+private final class DropView: NSView, NSDraggingSource, NSFilePromiseProviderDelegate {
     var result: DropResult
     let status = NSTextField(wrappingLabelWithString: "")
+    var sample: URL?
+    private var sentURL = false
+    private var sentPromise = false
 
     init(probe: URL) {
         result = DropResult(preflightDenied: (try? Data(contentsOf: probe)) == nil)
@@ -36,6 +40,48 @@ private final class DropView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func mouseDown(with event: NSEvent) {}
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let sample else { return }
+        let item: NSDraggingItem
+        if sentURL && !sentPromise {
+            result.copySent = false
+            publish()
+            item = NSDraggingItem(pasteboardWriter: NSFilePromiseProvider(fileType: "public.plain-text", delegate: self))
+        } else {
+            item = NSDraggingItem(pasteboardWriter: sample as NSURL)
+        }
+        let point = convert(event.locationInWindow, from: nil)
+        item.setDraggingFrame(NSRect(x: point.x - 16, y: point.y - 16, width: 32, height: 32),
+                              contents: NSWorkspace.shared.icon(forFile: sample.path))
+        beginDraggingSession(with: [item], event: event, source: self)
+    }
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        context == .outsideApplication ? .copy : []
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt point: NSPoint, operation: NSDragOperation) {
+        guard let sample else { return }
+        if sentURL { sentPromise = true }
+        sentURL = true
+        result.copySent = operation == .copy && (try? String(contentsOf: sample, encoding: .utf8)) == "Incoming sample"
+        publish()
+    }
+
+    func filePromiseProvider(_ provider: NSFilePromiseProvider, fileNameForType type: String) -> String {
+        "promised.txt"
+    }
+
+    func filePromiseProvider(_ provider: NSFilePromiseProvider, writePromiseTo url: URL,
+                             completionHandler: @escaping (Error?) -> Void) {
+        do {
+            try Data("Promised sample".utf8).write(to: url, options: .withoutOverwriting)
+            completionHandler(nil)
+        } catch { completionHandler(error) }
+    }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         sender.draggingSourceOperationMask.contains(.copy) ? .copy : []
@@ -83,9 +129,10 @@ private final class DropView: NSView {
 
 private final class DragDropDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow?
+    private var temporaryDirectory: URL?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--probe" else {
+        guard CommandLine.arguments.count == 3, ["--probe", "--send"].contains(CommandLine.arguments[1]) else {
             NSApp.terminate(nil)
             return
         }
@@ -93,6 +140,22 @@ private final class DragDropDelegate: NSObject, NSApplicationDelegate {
         let title = NSTextField(labelWithString: "Sandbox file drop receiver")
         title.font = .systemFont(ofSize: 24, weight: .semibold)
         let explanation = NSTextField(wrappingLabelWithString: "Drop the temporary test file here. The app has no pre-granted access to the source folder.")
+        if CommandLine.arguments[1] == "--send" {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+                temporaryDirectory = directory
+                let file = directory.appendingPathComponent("incoming.txt")
+                try Data("Incoming sample".utf8).write(to: file)
+                drop.sample = file
+                drop.setAccessibilityLabel("Drag incoming.txt")
+                title.stringValue = "Sandbox file sender"
+                explanation.stringValue = "Drag the generated file from the blue area."
+            } catch {
+                NSApp.terminate(nil)
+                return
+            }
+        }
         let stack = NSStackView(views: [title, explanation, drop, drop.status])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -120,6 +183,10 @@ private final class DragDropDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if let temporaryDirectory { try? FileManager.default.removeItem(at: temporaryDirectory) }
+    }
 }
 
 @main

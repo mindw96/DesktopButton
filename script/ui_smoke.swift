@@ -45,11 +45,13 @@ func children(_ element: AXUIElement, _ attribute: String = kAXChildrenAttribute
 func find(_ roots: [AXUIElement], maxDepth: Int = 8, matching predicate: (AXUIElement) -> Bool) -> AXUIElement? {
     let deadline = Date().addingTimeInterval(2)
     var queue = roots.prefix(8).map { ($0, 0) }
+    var seen = Set<AXUIElement>()
     var offset = 0
     var visited = 0
     while offset < queue.count, visited < 160, Date() < deadline {
         let (element, depth) = queue[offset]
         offset += 1
+        guard seen.insert(element).inserted else { continue }
         visited += 1
         if predicate(element) { return element }
         if depth < maxDepth {

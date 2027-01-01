@@ -129,6 +129,47 @@ final class MenuSessionTests: XCTestCase {
         XCTAssertNil(selection.visibleLead(in: store.items.filter { $0.url == last.url }))
     }
 
+    func testStagingExcludesIncidentalSelectionAndDoesNotLeasePreviewPhotos() async throws {
+        let (store, session, image) = try await fixture()
+        let file = try XCTUnwrap(store.items.first)
+        session.shelf.add([file])
+        try await session.photos.addFixture(image)
+        let copy = try XCTUnwrap(session.photos.validatedURLs()?.first)
+        let other = file.url.deletingLastPathComponent().appendingPathComponent("unrelated.txt")
+        try Data("private".utf8).write(to: other)
+        await store.refresh()
+        let browsing = [try XCTUnwrap(store.items.first { $0.url == other })]
+        XCTAssertEqual(session.attachmentFiles(selection: browsing), [file])
+        XCTAssertEqual(session.exportURLs(files: browsing, expectedCount: 1, includePhotos: true, forPreview: true),
+                       [file.url, copy])
+        XCTAssertEqual(store.dragURLs(for: browsing), [other])
+        XCTAssertEqual(session.photos.entries.first?.previewItem?.url, copy)
+        try Data("unrelated".utf8).write(to: file.url, options: .atomic)
+        XCTAssertTrue(session.exportURLs(files: browsing, expectedCount: 1, includePhotos: true).isEmpty)
+        XCTAssertEqual(session.shelf.invalid.count, 1)
+        session.photos.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+    }
+
+    func testTotalsCountOnlyKnownRegularFilesAndUseTheOriginalIdentity() async throws {
+        let (store, _, _) = try await fixture()
+        let file = try XCTUnwrap(store.items.first)
+        let directory = file.url.deletingLastPathComponent()
+        let folder = DesktopItem(url: directory, name: "folder", isDirectory: true, fileIdentity: FileIdentity(directory))
+        let total = try await FileTotal.measure([file, folder])
+        XCTAssertEqual(total, FileTotal(bytes: 6, unavailable: 1))
+        try Data("different".utf8).write(to: file.url, options: .atomic)
+        let replaced = try await FileTotal.measure([file])
+        XCTAssertEqual(replaced, FileTotal(bytes: 0, unavailable: 1))
+        XCTAssertEqual(replaced.label(count: 1), "—")
+        var info = file
+        info.size = 6
+        info.tags = ["A", "B"]
+        XCTAssertNil(info.detail(for: .name))
+        XCTAssertEqual(info.detail(for: .tags), "A, B")
+        XCTAssertEqual(info.detail(for: .size), ByteCountFormatter.string(fromByteCount: 6, countStyle: .file))
+    }
+
     func testMixedExportUsesValidatedFilesThenPhotosAndKeepsDelayedCopies() async throws {
         let (store, session, image) = try await fixture()
         let files = store.items

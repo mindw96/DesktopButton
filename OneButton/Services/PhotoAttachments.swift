@@ -17,6 +17,10 @@ final class PhotoAttachments: ObservableObject {
         fileprivate(set) var failed = false
 
         var name: String { file?.url.lastPathComponent ?? provider.suggestedName ?? String(localized: "Photo") }
+        var previewItem: DesktopItem? {
+            guard let file else { return nil }
+            return DesktopItem(url: file.url, name: name, isDirectory: false, fileIdentity: file.identity)
+        }
         var isLoading: Bool { file == nil && !failed }
     }
 
@@ -80,9 +84,9 @@ final class PhotoAttachments: ObservableObject {
         return urls
     }
 
-    func markExported() {
+    func markExported(_ url: URL? = nil) {
         let deadline = Date().addingTimeInterval(gracePeriod)
-        for entry in entries where entry.file != nil {
+        for entry in entries where entry.file != nil && (url == nil || entry.file?.url == url) {
             exportDeadlines[entry.id] = deadline
             entry.file?.refreshLease()
         }
@@ -166,7 +170,7 @@ private struct PhotoCopy: Sendable {
 
     let url: URL
     let thumbnail: CGImage?
-    private let identity: FileIdentity
+    let identity: FileIdentity
     private let parentIdentity: FileIdentity
     private let contentStamp: ContentStamp
     private let marker: URL

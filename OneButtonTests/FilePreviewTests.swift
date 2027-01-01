@@ -17,9 +17,11 @@ final class FilePreviewTests: XCTestCase {
         XCTAssertNil(stamp)
     }
 
-    func testOnlyRegularImagesAndPDFsQualifyForThumbnails() async throws {
+    func testOnlyRegularSupportedFilesQualifyForThumbnails() async throws {
         let dir = try temporaryFolder()
-        for name in ["Image.PNG", "Document.pdf", "Text.txt"] {
+        let supported = ["Image.PNG", "Document.pdf", "Clip.mp4", "Movie.MOV", "Sales.pages", "Pages.docx",
+                         "Notes.key", "Data.numbers", "Slides.pptx", "Sheet.xlsx", "Letter.odt"]
+        for name in supported + ["Text.txt", "Archive.zip"] {
             try Data([1]).write(to: dir.appendingPathComponent(name))
         }
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("Folder.png"),
@@ -33,7 +35,28 @@ final class FilePreviewTests: XCTestCase {
                 eligible.insert(item.url.lastPathComponent)
             }
         }
-        XCTAssertEqual(eligible, ["Image.PNG", "Document.pdf"])
+        XCTAssertEqual(eligible, Set(supported))
+    }
+
+    func testPreviewSummarizesLocalImageAndRejectsSymlinksAndReplacements() async throws {
+        let dir = try temporaryFolder()
+        let source = dir.appendingPathComponent("preview.png")
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="))
+        try png.write(to: source)
+        let link = dir.appendingPathComponent("link.png")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: source)
+        let items = try DesktopItem.contents(of: dir)
+        let item = try XCTUnwrap(items.first { $0.url == source })
+        let shortcut = try XCTUnwrap(items.first { $0.url == link })
+        let summary = await FilePreview.summary(for: item)
+        XCTAssertTrue(summary.contains(ByteCountFormatter.string(fromByteCount: Int64(png.count), countStyle: .file)))
+        XCTAssertTrue(summary.contains("1 × 1 px"))
+        XCTAssertNil(FilePreview.previewURL(for: shortcut))
+        let linkSummary = await FilePreview.summary(for: shortcut)
+        XCTAssertEqual(linkSummary, "")
+        try png.write(to: source, options: .atomic)
+        let replaced = await FilePreview.summary(for: item)
+        XCTAssertEqual(replaced, "")
     }
 
     func testThumbnailCacheTracksPixelSizeAndInPlaceChanges() async throws {

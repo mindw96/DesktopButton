@@ -21,15 +21,18 @@ struct DesktopMenuView: View {
     @State private var pendingTrash: [DesktopItem] = []
     @State private var renaming: DesktopItem?
     @State private var editedName = ""
-    @FocusState private var editingName: Bool
+    @State private var revealKey: FileSelectionKey?
+    @State private var creatingFolder = false
+    @ObservedObject private var shelf: AttachmentShelf
+    @State private var focusedAttachment: FileSelectionKey?
     @State private var displayedFilter = FolderFilter()
     @FocusState private var filesAreFocused: Bool
     @AccessibilityFocusState(for: .voiceOver) private var spokenFile: FileSelectionKey?
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
-    @AppStorage private var layout: DesktopLayout
-    @AppStorage private var iconSize: DesktopIconSize
+    private var layout: DesktopLayout { store.layout }
+    private var iconSize: DesktopIconSize { store.iconSize }
     @AppStorage private var showsSidebar: Bool
 
     #if APP_STORE
@@ -45,8 +48,7 @@ struct DesktopMenuView: View {
         self.popoverSize = popoverSize
         self.dismiss = dismiss
         _showsSidebar = AppStorage(wrappedValue: false, "folderSidebarVisible", store: defaults)
-        _layout = AppStorage(wrappedValue: .list, "desktopLayout", store: defaults)
-        _iconSize = AppStorage(wrappedValue: .medium, "desktopIconSize", store: defaults)
+        self.shelf = session.shelf
     }
     #else
     init(store: DesktopStore, session: MenuSession, updateController: UpdateController, loginItemController: LoginItemController,
@@ -62,14 +64,17 @@ struct DesktopMenuView: View {
         self.popoverSize = popoverSize
         self.dismiss = dismiss
         _showsSidebar = AppStorage(wrappedValue: false, "folderSidebarVisible", store: defaults)
-        _layout = AppStorage(wrappedValue: .list, "desktopLayout", store: defaults)
-        _iconSize = AppStorage(wrappedValue: .medium, "desktopIconSize", store: defaults)
+        self.shelf = session.shelf
     }
     #endif
 
     var body: some View {
         VStack(spacing: 0) {
-            if let renaming {
+            if let transfer = session.transfer {
+                transferForm(transfer)
+            } else if creatingFolder {
+                renameForm(nil)
+            } else if let renaming {
                 renameForm(renaming)
             } else if pendingTrash.isEmpty {
                 header
@@ -90,6 +95,7 @@ struct DesktopMenuView: View {
                         Divider()
                     }
                     content.id(store.folderURL)
+                        .background { DropSite(location: store.location, isPane: true) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
@@ -97,11 +103,12 @@ struct DesktopMenuView: View {
                     pathBar
                     Divider()
                 }
-                if !photos.entries.isEmpty {
-                    AttachmentTray(photos: photos, files: selectedItems, canExport: canExport,
-                                   removeFile: { select($0, modifiers: .command) },
-                                   clear: { photos.clear(); selection = DesktopSelection() },
-                                   dragURLs: exportSelection)
+                if hasAttachments {
+                    AttachmentTray(photos: photos, files: attachmentFiles, invalid: shelf.invalid,
+                                   revision: store.currentFolderRevision, canExport: canExport,
+                                   focus: $focusedAttachment, preview: previewAttachments,
+                                   removeFile: removeAttachment,
+                                   clear: clearAttachments, dragURLs: exportSelection)
                     Divider()
                 }
                 footer
@@ -111,27 +118,23 @@ struct DesktopMenuView: View {
         }
         .frame(width: popoverSize.size.width, height: popoverSize.size.height)
         .background {
-            if renaming == nil && pendingTrash.isEmpty && !searching && !store.items.isEmpty && canInteract {
-                ZStack {
-                    Button("Open Selected File") { openSelection() }
-                        .keyboardShortcut(.defaultAction)
-                    Button("Select All") { selection.selectAll(in: store.items) }
-                        .keyboardShortcut("a", modifiers: .command)
-                    if !selection.ids.isEmpty {
-                        Button("Quick Look") { perform(.preview) }
-                            .keyboardShortcut(.space, modifiers: [])
-                        Button("Copy") { perform(.copy) }
-                            .keyboardShortcut("c", modifiers: .command)
-                        Button("Copy Path") { perform(.copyPath) }
-                            .keyboardShortcut("c", modifiers: [.command, .option])
-                    }
+            if renaming == nil && !creatingFolder && session.transfer == nil && pendingTrash.isEmpty && !searching && canInteract && marqueeRect == nil {
+                fileShortcuts.hidden().accessibilityHidden(true)
+                if filesAreFocused && focusedAttachment == nil {
+                    FileTypeAhead(items: store.items) { select($0, modifiers: []) }.frame(width: 0, height: 0)
                 }
-                .hidden()
-                .accessibilityHidden(true)
             }
         }
         .onExitCommand(perform: escape)
+        .onChange(of: focusedAttachment) { key in
+            guard key != nil else { return }
+            searching = false
+            initialLead = nil
+            if !shelf.files.isEmpty { selection = DesktopSelection() }
+        }
         .onChange(of: session.navigationRevision) { _ in
+            creatingFolder = false
+            if session.transfer?.destination != store.location { session.transfer = nil }
             renaming = nil
             initialLead = nil
             pendingTrash = []
@@ -155,7 +158,7 @@ struct DesktopMenuView: View {
         .onChange(of: store.folderURL) { _ in
             selection = DesktopSelection()
             awaitingFirstItem = store.isProjecting && store.items.isEmpty
-            initialLead = session.filter.isActive ? nil : selection.returnFallback(in: store.items, hasPhotos: !photos.entries.isEmpty)
+            initialLead = session.filter.isActive ? nil : selection.returnFallback(in: store.items, hasPhotos: hasAttachments)
             if session.filter.isActive { session.searchVisible = true }
         }
         .onChange(of: store.items) { items in
@@ -164,16 +167,70 @@ struct DesktopMenuView: View {
             if awaitingFirstItem && !store.isProjecting {
                 awaitingFirstItem = false
                 if !session.filter.isActive {
-                    initialLead = selection.returnFallback(in: items, hasPhotos: !photos.entries.isEmpty)
+                    initialLead = selection.returnFallback(in: items, hasPhotos: hasAttachments)
                 }
             }
         }
         .onChange(of: selection.ids) { ids in
-            if !ids.isEmpty { initialLead = nil }
+            if !ids.isEmpty { initialLead = nil; focusedAttachment = nil }
         }
         .onChange(of: session.filter) { _ in initialLead = nil }
-        .onChange(of: photos.entries.isEmpty) { if !$0 { initialLead = nil } }
-        .onDisappear { pendingTrash = []; renaming = nil }
+        // Apply the reveal after navigation and folder changes have cleared the previous selection.
+        .onChange(of: revealKey) { key in
+            guard let key else { return }
+            selectResults([key])
+            revealKey = nil
+        }
+        .onChange(of: hasAttachments) { active in
+            if active { initialLead = nil } else { focusedAttachment = nil }
+        }
+        .onDisappear { pendingTrash = []; renaming = nil; creatingFolder = false }
+    }
+
+    private var fileShortcuts: some View {
+        ZStack {
+            if store.hasConnection {
+                Button("New Folder…") { startNewFolder() }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+                    .disabled(store.folderURL == nil || store.isLoading)
+                Button("Main Folder") { navigate(.root(nil)) }
+                    .keyboardShortcut("1", modifiers: .command)
+                ForEach(Array(store.favorites.prefix(8).enumerated()), id: \.element.id) { index, folder in
+                    Button(folder.name) { navigate(.root(folder.id)) }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 2))), modifiers: .command)
+                }
+                Button("Paste") { Task { await store.pasteFiles() } }
+                    .keyboardShortcut("v", modifiers: .command)
+                    .disabled(store.folderURL == nil || store.isLoading)
+                Button("Show Hidden Files") { Task { await store.toggleHiddenFiles() } }
+                    .keyboardShortcut(".", modifiers: [.command, .shift])
+                    .disabled(store.isLoading)
+            }
+            if !store.items.isEmpty {
+                Button("Open Selected File") { openSelection() }
+                    .keyboardShortcut(.defaultAction)
+                Button("Select All") { selection.selectAll(in: store.items) }
+                    .keyboardShortcut("a", modifiers: .command)
+            }
+            if focusedAttachment != nil || (hasAttachments && selection.ids.isEmpty) {
+                Button("Quick Look") { previewAttachments() }
+                    .keyboardShortcut(.space, modifiers: [])
+            } else if !selection.ids.isEmpty {
+                Button("Quick Look") { perform(.preview) }
+                    .keyboardShortcut(.space, modifiers: [])
+            }
+            if !selection.ids.isEmpty {
+                Button("Duplicate") { perform(.duplicate) }
+                    .keyboardShortcut("d", modifiers: .command)
+                    .disabled(!canChangeSelection)
+                Button("Add to Attachments") { perform(.addToShelf) }
+                    .keyboardShortcut("b", modifiers: .command)
+                Button("Copy") { perform(.copy) }
+                    .keyboardShortcut("c", modifiers: .command)
+                Button("Copy Path") { perform(.copyPath) }
+                    .keyboardShortcut("c", modifiers: [.command, .option])
+            }
+        }
     }
 
     private var header: some View {
@@ -208,10 +265,15 @@ struct DesktopMenuView: View {
                         .truncationMode(.middle)
                         .help(store.folderURL?.path ?? String(localized: "Choose a folder to connect."))
                         .accessibilityIdentifier("desktop.folder.name")
-                    Text(folderSubtitle)
-                        .lineLimit(1)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        Text(folderSubtitle)
+                        if !selection.ids.isEmpty && marqueeRect == nil {
+                            FileSizeLabel(items: selectedItems, revision: store.currentFolderRevision)
+                        }
+                    }
+                    .lineLimit(1)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
                 if store.hasConnection {
@@ -231,6 +293,15 @@ struct DesktopMenuView: View {
                     .accessibilityLabel("Search")
                     .help("Search (⌘F)")
                 }
+                Button { session.isPinned.toggle() } label: {
+                    Image(systemName: session.isPinned ? "pin.fill" : "pin")
+                        .foregroundStyle(session.isPinned ? Color.accentColor : .primary)
+                        .frame(width: 22, height: 24)
+                }
+                .buttonStyle(.borderless)
+                .help(session.isPinned ? Text("Unpin Window. Drag the top edge to detach.") : Text("Pin Window"))
+                .accessibilityLabel(session.isPinned ? Text("Unpin Window") : Text("Pin Window"))
+                .accessibilityIdentifier("desktop.pin")
                 settingsMenu
             }
             HStack(spacing: 5) {
@@ -238,7 +309,7 @@ struct DesktopMenuView: View {
                     navigationButtons
                     if !compact { Spacer(minLength: 0) }
                 }
-                Picker("View", selection: $layout) {
+                Picker("View", selection: $store.layout) {
                     Image(systemName: "list.bullet")
                         .accessibilityLabel("List View")
                         .accessibilityIdentifier("desktop.view.list")
@@ -304,7 +375,7 @@ struct DesktopMenuView: View {
                     .accessibilityLabel("Move to Trash…")
                     .accessibilityIdentifier("desktop.trash")
                     .keyboardShortcut(.delete, modifiers: .command)
-                    .disabled(selection.ids.isEmpty || !canInteract || searching || selectionIsOpening)
+                    .disabled(selection.ids.isEmpty || !canInteract || searching || !canChangeSelection)
             }
             sortMenu.disabled(store.isNavigating)
             Button {
@@ -349,6 +420,10 @@ struct DesktopMenuView: View {
                 }
             }
             .pickerStyle(.inline)
+            Divider()
+            Toggle("Keep Folders on Top", isOn: $store.foldersFirst)
+                .disabled(!store.canNavigate)
+                .accessibilityIdentifier("desktop.sort.folders-first")
         } label: {
             Image(systemName: "arrow.up.arrow.down")
                 .frame(width: 24, height: 24)
@@ -502,11 +577,16 @@ struct DesktopMenuView: View {
         let focused = filesAreFocused && !searching && initialLead != nil && initialLead == item.selectionKey
         let shape = RoundedRectangle(cornerRadius: layout == .list ? 5 : 8)
         let outlined = selected && (layout == .grid || contrast == .increased || differentiate)
-        return Button {
+        let parent = store.relativeParent(of: item)
+        let detail = layout == .list ? (parent ?? item.detail(for: store.sortCriterion)) : nil
+        let hidden = item.isHidden ? String(localized: "Hidden") : nil
+        let cloud = item.isDownloadPending ? String(localized: "Not Downloaded") : nil
+        let value = [hidden, cloud, detail ?? parent].compactMap { $0 }.joined(separator: ", ")
+        let button = Button {
             select(item, modifiers: [])
         } label: {
             if layout == .list {
-                DesktopItemRow(item: item, isOpening: store.openingURLs.contains(item.url),
+                DesktopItemRow(item: item, detail: detail, isOpening: store.openingURLs.contains(item.url),
                                iconSize: iconSize.listSize)
                     .frame(height: fileLayout.rowHeight)
                     .padding(.horizontal, 6)
@@ -517,104 +597,132 @@ struct DesktopMenuView: View {
             }
         }
         .buttonStyle(.plain)
-        .background(selected ? Color.accentColor.opacity(0.18) : .clear, in: shape)
-        .overlay {
-            if focused {
-                shape.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
-            } else if outlined {
-                shape.strokeBorder(contrast == .increased ? Color.primary : Color.accentColor.opacity(0.65))
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if selected && differentiate {
-                Image(systemName: "checkmark.circle.fill")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color(nsColor: .textBackgroundColor), Color.primary)
-                    .padding(3)
-                    .accessibilityHidden(true)
-            }
-        }
-        .overlay {
-            FilePointerSurface(
-                clicked: { modifiers, count in
-                    select(item, modifiers: modifiers)
-                    if count == 2 && modifiers.intersection([.command, .shift]).isEmpty { open(item) }
-                },
-                dragURLs: { modifiers in
-                    if !selection.contains(item) { select(item, modifiers: modifiers) }
-                    guard selection.contains(item) else { return [] }
-                    return store.dragURLs(for: selectedItems)
-                },
-                showContext: {
-                    if !selection.contains(item) { select(item, modifiers: []) }
-                },
-                requestTrash: { if selection.contains(item) { requestTrash() } },
-                canTrash: photos.entries.isEmpty && !store.openingURLs.contains(item.url),
-                fileMenu: { view in
-                    guard selection.contains(item), canInteract else { return nil }
-                    let original = selection.ids
-                    return FileCommand.menu(for: selectedItems) { [weak view] command in
-                        guard view?.window != nil, selection.ids == original else { return }
-                        perform(command)
-                    }
-                },
-                shareItem: {
-                    guard selection.contains(item), canInteract else { return nil }
-                    return session.sharing.menuItem(for: store.dragURLs(for: selectedItems),
-                                                    excludingPhotos: !photos.entries.isEmpty)
-                },
-                reveal: {
-                    guard selection.contains(item), canInteract else { return }
-                    let urls = store.dragURLs(for: selectedItems)
-                    guard !urls.isEmpty else { return }
-                    dismiss()
-                    NSWorkspace.shared.activateFileViewerSelecting(urls)
+        let styled = button
+            .overlay(alignment: .topLeading) {
+                if item.isHidden {
+                    Image(systemName: "eye.slash.fill")
+                        .font(.caption2).padding(2).background(.regularMaterial, in: Circle())
+                        .allowsHitTesting(false)
                 }
-            )
-            .id(item.selectionKey)
-            .accessibilityHidden(true)
-        }
-        .disabled(!canInteract || item.selectionKey == nil)
-        .id(item.id)
-        .help(String(localized: "\(item.name)\nDrag from empty space to select items. Drag selected items to another app."))
-        .accessibilityIdentifier("desktop.item.\(item.name)")
-        .accessibilityLabel(item.name)
-        .accessibilityFocused($spokenFile, equals: item.selectionKey)
-        .accessibilityHint(item.isDirectory
-                           ? String(localized: "Click once to select, or double-click to browse this folder.")
-                           : String(localized: "Click once to select, double-click to open, or drag to another app to attach."))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityAction(named: "Open") { open(item) }
-        .accessibilityAction(named: selected ? Text("Remove from Selection") : Text("Add to Selection")) {
-            select(item, modifiers: .command)
-        }
-        .accessibilityActions {
-            Button("Quick Look") {
-                if !selected { select(item, modifiers: []) }
-                perform(.preview)
             }
-            Button("Copy") {
-                if !selected { select(item, modifiers: []) }
-                perform(.copy)
-            }
-            Button("Copy Path") {
-                if !selected { select(item, modifiers: []) }
-                perform(.copyPath)
-            }
-            if !item.isDirectory {
-                Button("Open With") { select(item, modifiers: []); perform(.openWith(nil)) }
-            }
-            Button("Rename…") { select(item, modifiers: []); perform(.rename) }
-            if photos.entries.isEmpty {
-                Button("Move to Trash…") {
-                    if !selected { select(item, modifiers: []) }
-                    requestTrash()
+            .background(selected ? Color.accentColor.opacity(0.18) : .clear, in: shape)
+            .overlay {
+                if focused {
+                    shape.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
+                } else if outlined {
+                    shape.strokeBorder(contrast == .increased ? Color.primary : Color.accentColor.opacity(0.65))
                 }
+            }
+            .overlay(alignment: .topTrailing) {
+                if selected && differentiate {
+                    Image(systemName: "checkmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(Color(nsColor: .textBackgroundColor), Color.primary)
+                        .padding(3)
+                        .accessibilityHidden(true)
+                }
+            }
+        return styled.overlay { pointerSurface(for: item) }
+            .background {
+                if let target = store.childLocation(for: item) { DropSite(location: target) }
+            }
+            .disabled(!canInteract || item.selectionKey == nil)
+            .id(item.id)
+            .help(parent.map { $0 + "/" + item.name } ?? String(localized: "\(item.name)\nDrag from empty space to select items. Drag selected items to another app."))
+            .accessibilityIdentifier("desktop.item.\(item.name)")
+            .accessibilityLabel(item.name)
+            .accessibilityValue(value)
+            .accessibilityFocused($spokenFile, equals: item.selectionKey)
+            .accessibilityHint(item.isDirectory
+                               ? String(localized: "Click once to select, or double-click to browse this folder.")
+                               : String(localized: "Click once to select, double-click to open, or drag to another app to attach."))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityAction(named: "Open") { open(item) }
+            .accessibilityAction(named: selected ? Text("Remove from Selection") : Text("Add to Selection")) {
+                select(item, modifiers: .command)
+            }
+            .accessibilityActions { fileActions(for: item, selected: selected) }
+    }
+
+    private func pointerSurface(for item: DesktopItem) -> some View {
+        FilePointerSurface(
+            clicked: { modifiers, count in
+                select(item, modifiers: modifiers)
+                if count == 2 && modifiers.intersection([.command, .shift]).isEmpty { open(item) }
+            },
+            dragURLs: { modifiers in
+                if !selection.contains(item) { select(item, modifiers: modifiers) }
+                guard selection.contains(item) else { return [] }
+                return store.dragURLs(for: selectedItems)
+            },
+            showContext: {
+                if !selection.contains(item) { select(item, modifiers: []) }
+            },
+            requestTrash: { if selection.contains(item) { requestTrash() } },
+            canTrash: photos.entries.isEmpty && !store.openingURLs.contains(item.url) && !store.isNested(item),
+            fileMenu: { view in
+                guard selection.contains(item), canInteract else { return nil }
+                let original = selection.ids
+                return FileCommand.menu(for: selectedItems, store: store) { [weak view] command in
+                    guard view?.window != nil, selection.ids == original else { return }
+                    perform(command)
+                }
+            },
+            shareItem: {
+                guard selection.contains(item), canInteract else { return nil }
+                return session.sharing.menuItem(for: store.dragURLs(for: selectedItems),
+                                                excludingPhotos: hasAttachments)
+            },
+            reveal: {
+                guard selection.contains(item), canInteract else { return }
+                let urls = store.dragURLs(for: selectedItems)
+                guard !urls.isEmpty else { return }
+                dismiss()
+                NSWorkspace.shared.activateFileViewerSelecting(urls)
+            },
+            localDrag: {
+                guard canChangeSelection else { return nil }
+                return LocalFileDrag(source: store.location, items: selectedItems)
+            }
+        )
+        .id(item.selectionKey)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func fileActions(for item: DesktopItem, selected: Bool) -> some View {
+        let run: (FileCommand, Bool) -> Void = { command, single in
+            if single || !selected { select(item, modifiers: []) }
+            perform(command)
+        }
+        Button("Quick Look") { run(.preview, false) }
+        Button("Copy") { run(.copy, false) }
+        Button("Add to Attachments") { run(.addToShelf, false) }
+        if ClipboardFiles.canCopyImage(item) {
+            Button("Copy Image") { run(.copyImage, true) }
+        }
+        Button("Copy Path") { run(.copyPath, false) }
+        if !item.isDirectory {
+            Button("Open With") { run(.openWith(nil), true) }
+        }
+        if item.isDownloadPending { Button("Download Now") { run(.download, true) } }
+        if store.isNested(item) {
+            Button("Show Containing Folder") { run(.showParent, true) }
+        } else {
+            Button("Rename…") { run(.rename, true) }
+            Button("Duplicate") { run(.duplicate, false) }
+            Button("Compress to ZIP") { run(.compress, false) }
+        }
+        if photos.entries.isEmpty && !store.isNested(item) {
+            Button("Move to Trash…") {
+                if !selected { select(item, modifiers: []) }
+                requestTrash()
             }
         }
     }
 
     private var selectedItems: [DesktopItem] {
+        guard !selection.ids.isEmpty else { return [] }
         let current = store.items.filter(selection.contains)
         return current.count == selection.ids.count ? current : []
     }
@@ -622,6 +730,7 @@ struct DesktopMenuView: View {
     private func select(_ item: DesktopItem, modifiers: NSEvent.ModifierFlags) {
         guard canInteract else { return }
         filesAreFocused = true
+        focusedAttachment = nil
         selection.select(item, modifiers: modifiers, in: store.items)
     }
 
@@ -629,11 +738,38 @@ struct DesktopMenuView: View {
         !store.openingURLs.isEmpty && selection.ids.contains { store.openingURLs.contains($0.url) }
     }
 
+    private var canChangeSelection: Bool {
+        !selection.ids.isEmpty && !selectionIsOpening && !store.isLoading &&
+            (!store.filter.includeSubfolders || selection.ids.allSatisfy { $0.url.deletingLastPathComponent().path == store.folderURL?.path })
+    }
+
     private func perform(_ command: FileCommand) {
         guard canInteract, pendingTrash.isEmpty, renaming == nil, marqueeRect == nil else { return }
         let files = selectedItems
         guard let item = files.first else { return }
         switch command {
+        case .showParent:
+            guard files.count == 1, let parent = store.parentLocation(of: item) else { return }
+            Task {
+                guard await store.navigate(.branch(parent)) else { return }
+                session.resetSearch()
+                await store.finishProjection()
+                if store.location == parent { revealKey = item.selectionKey }
+            }
+        case .download:
+            guard files.count == 1, item.isDownloadPending, !store.dragURLs(for: files).isEmpty else { return }
+            do { try FileManager.default.startDownloadingUbiquitousItem(at: item.url) }
+            catch {
+                store.reportError(error.localizedDescription)
+                NSWorkspace.shared.activateFileViewerSelecting([item.url])
+            }
+        case .duplicate, .compress:
+            guard canChangeSelection else { return }
+            runOperation(command == .duplicate ? .duplicate : .compress, files: files)
+        case .transfer(let destination):
+            guard canChangeSelection else { return }
+            session.transfer = PendingTransfer(drag: LocalFileDrag(source: store.location, items: files),
+                                               destination: destination)
         case .open:
             if files.count == 1 { open(item) }
         case .openWith(let app):
@@ -644,15 +780,24 @@ struct DesktopMenuView: View {
                 dismiss()
                 session.chooseApplication(for: item)
             }
+        case .addToShelf:
+            if shelf.add(files) {
+                selection = DesktopSelection()
+                focusedAttachment = shelf.files.last?.selectionKey
+            }
+        case .copyImage:
+            if files.count == 1 { Task { await store.copyImage(item) } }
         case .rename:
-            guard files.count == 1, !selectionIsOpening else { return }
+            guard files.count == 1, canChangeSelection else { return }
             editedName = item.url.lastPathComponent
             renaming = item
         case .preview, .copy, .copyPath:
             let urls = store.dragURLs(for: files)
             guard urls.count == files.count else { return }
             if case .preview = command {
-                session.preview.present(files)
+                session.preview.present(files) { [weak store] url in
+                    store?.dragURLs(for: files).contains(url) == true
+                }
                 return
             }
             if !FileCommand.copy(urls, pathsOnly: command == .copyPath) {
@@ -661,36 +806,97 @@ struct DesktopMenuView: View {
         }
     }
 
-    private func renameForm(_ item: DesktopItem) -> some View {
+    private func startNewFolder() {
+        guard canInteract, store.folderURL != nil else { return }
+        editedName = String(localized: "Untitled Folder")
+        creatingFolder = true
+    }
+
+    private func dismissNameField() {
+        creatingFolder = false
+        renaming = nil
+    }
+
+    private func renameForm(_ item: DesktopItem?) -> some View {
         VStack(spacing: 12) {
-            Text("Rename").font(.headline)
-            TextField("Name", text: $editedName)
-                .textFieldStyle(.roundedBorder)
-                .focused($editingName)
-                .onExitCommand { renaming = nil }
-                .accessibilityIdentifier("desktop.rename.name")
+            Text(item == nil ? String(localized: "New Folder") : String(localized: "Rename")).font(.headline)
+            RenameField(name: $editedName, isDirectory: item?.isDirectory ?? true,
+                        cancel: dismissNameField, submit: { confirmRename(item) })
             HStack {
-                Button("Cancel") { renaming = nil }
+                Button("Cancel", action: dismissNameField)
                     .keyboardShortcut(.cancelAction)
-                Button("Rename") {
-                    let name = editedName
-                    renaming = nil
-                    Task {
-                        if let renamed = await store.rename(item, to: name) { select(renamed, modifiers: []) }
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!canInteract || editedName.isEmpty || editedName == item.url.lastPathComponent)
-                .accessibilityIdentifier("desktop.rename.confirm")
+                Button(item == nil ? String(localized: "Create") : String(localized: "Rename")) { confirmRename(item) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canInteract || editedName.isEmpty || editedName == item?.url.lastPathComponent)
+                    .accessibilityIdentifier("desktop.rename.confirm")
             }
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear { editingName = true }
+    }
+
+    private func confirmRename(_ item: DesktopItem?) {
+        guard canInteract, renaming == item, !editedName.isEmpty, editedName != item?.url.lastPathComponent else { return }
+        let name = editedName
+        guard let item else {
+            guard creatingFolder else { return }
+            creatingFolder = false
+            runOperation(.createFolder(name))
+            return
+        }
+        renaming = nil
+        Task {
+            if let renamed = await store.rename(item, to: name) { select(renamed, modifiers: []) }
+        }
+    }
+
+    private func selectResults(_ keys: [FileSelectionKey]) {
+        let visible = Set(keys).intersection(store.items.compactMap(\.selectionKey))
+        guard !visible.isEmpty else { return }
+        filesAreFocused = true
+        selection = DesktopSelection().marquee(hits: visible, modifiers: [], in: store.items)
+    }
+
+    private func runOperation(_ operation: FolderOperation, files: [DesktopItem] = []) {
+        let location = store.location
+        Task {
+            guard location == store.location else { return }
+            let result = await store.performFileOperation(operation, on: files)
+            if store.location == location { selectResults(result) }
+        }
+    }
+
+    private func transferForm(_ transfer: PendingTransfer) -> some View {
+        VStack(spacing: 12) {
+            Text("Copy or Move").font(.headline)
+            Text("\(transfer.drag.items.count) items")
+            Text(store.title(for: transfer.destination))
+                .lineLimit(3).truncationMode(.middle).foregroundStyle(.secondary)
+            HStack {
+                Button("Cancel") { session.transfer = nil }.keyboardShortcut(.cancelAction)
+                Button("Move") { completeTransfer(transfer, operation: .move) }
+                    .accessibilityIdentifier("desktop.transfer.move")
+                Button("Copy") { completeTransfer(transfer, operation: .copy) }
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("desktop.transfer.copy")
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func completeTransfer(_ transfer: PendingTransfer, operation: FolderOperation) {
+        guard session.transfer != nil else { return }
+        session.transfer = nil
+        Task {
+            let result = await store.performFileOperation(operation, on: transfer.drag.items,
+                                                         from: transfer.drag.source, to: transfer.destination)
+            if store.location == transfer.destination { selectResults(result) }
+        }
     }
 
     private func requestTrash() {
-        guard photos.entries.isEmpty, canInteract, marqueeRect == nil, !selectionIsOpening else { return }
+        guard photos.entries.isEmpty, canInteract, marqueeRect == nil, canChangeSelection else { return }
         store.invalidateOpenCompletion()
         pendingTrash = selectedItems
     }
@@ -745,19 +951,64 @@ struct DesktopMenuView: View {
         .padding(12)
     }
 
+    private var hasAttachments: Bool { !shelf.files.isEmpty || !photos.entries.isEmpty }
+
+    private var attachmentFiles: [DesktopItem] {
+        session.attachmentFiles(selection: selectedItems)
+    }
+
+    private func clearAttachments() {
+        shelf.clear()
+        photos.clear()
+        focusedAttachment = nil
+        selection = DesktopSelection()
+    }
+
+    private func removeAttachment(_ item: DesktopItem) {
+        focusedAttachment = nil
+        if shelf.files.isEmpty {
+            select(item, modifiers: .command)
+        } else {
+            shelf.remove(item)
+            // Do not let the last removal silently add a browsing selection to Photos.
+            if shelf.files.isEmpty { selection = DesktopSelection() }
+        }
+    }
+
     private var canExport: Bool {
-        canInteract && !store.isLoading && (!selection.ids.isEmpty || !photos.entries.isEmpty)
+        canInteract && !store.isLoading && (!selection.ids.isEmpty || hasAttachments)
             && (photos.entries.isEmpty || photos.isReady)
     }
 
     private func exportSelection() -> [URL] {
         guard canExport else { return [] }
-        return session.exportURLs(files: selectedItems, expectedCount: selection.ids.count,
+        return session.exportURLs(files: attachmentFiles, expectedCount: selection.ids.count,
                                   includePhotos: !photos.entries.isEmpty)
     }
 
+    private func previewAttachments() {
+        guard canExport else { return }
+        let files = attachmentFiles
+        let items = files + photos.entries.compactMap(\.previewItem)
+        let urls = session.exportURLs(files: files, expectedCount: selection.ids.count,
+                                      includePhotos: !photos.entries.isEmpty, forPreview: true)
+        guard !urls.isEmpty, urls == items.map(\.url) else { return }
+        let index = items.firstIndex { $0.selectionKey == focusedAttachment } ?? 0
+        let staged = !shelf.files.isEmpty
+        session.preview.present(items, startingAt: index) { [weak session, weak store] url in
+            guard let session else { return false }
+            if session.photos.entries.contains(where: { $0.previewItem?.url == url }) {
+                guard session.photos.validatedURLs()?.contains(url) == true else { return false }
+                session.photos.markExported(url)
+                return true
+            }
+            return staged ? session.shelf.validatedURLs()?.contains(url) == true
+                : store?.dragURLs(for: files).contains(url) == true
+        }
+    }
+
     private var compactPath: Bool {
-        popoverSize.size.height < 340 && (store.errorMessage != nil || (session.searchVisible && !photos.entries.isEmpty))
+        popoverSize.size.height < 340 && (store.errorMessage != nil || (session.searchVisible && hasAttachments))
     }
 
     @ViewBuilder private var pathBar: some View {
@@ -792,7 +1043,7 @@ struct DesktopMenuView: View {
             PhotoSourceMenu(choose: session.choosePhotos)
                 .disabled(!canInteract)
             SystemShareButton(enabled: canExport,
-                              attachmentCount: photos.entries.isEmpty ? nil : selection.ids.count + photos.entries.count) {
+                              attachmentCount: hasAttachments ? (shelf.files.isEmpty ? selection.ids.count : shelf.files.count) + photos.entries.count : nil) {
                 session.sharing.present(exportSelection(), from: $0)
             }
             .frame(width: 23, height: 23)
@@ -835,16 +1086,48 @@ struct DesktopMenuView: View {
 
     private var settingsMenu: some View {
         Menu {
+            if store.hasConnection {
+                Button("New Folder…") { startNewFolder() }
+                    .disabled(!canInteract || store.folderURL == nil || store.isLoading)
+                    .accessibilityIdentifier("desktop.new-folder")
+                let recent = store.recentFolders
+                if !recent.isEmpty {
+                    Menu("Recent Folders") {
+                        ForEach(recent.indices, id: \.self) { index in
+                            Button(store.title(for: recent[index])) { navigate(.recent(recent[index])) }
+                        }
+                    }
+                    .accessibilityIdentifier("desktop.recent")
+                }
+                Divider()
+            }
             Menu("Icon Size") {
                 ForEach(DesktopIconSize.allCases, id: \.self) { size in
                     Toggle(size.title, isOn: Binding(
                         get: { iconSize == size },
-                        set: { if $0 { iconSize = size } }
+                        set: { if $0 { store.iconSize = size } }
                     ))
                     .accessibilityIdentifier("desktop.icon-size.\(size.rawValue)")
                 }
             }
             .accessibilityIdentifier("desktop.icon-size")
+            Toggle("Remember View by Folder", isOn: $store.rememberFolderSettings)
+                .disabled(!store.canNavigate || store.isLoading)
+                .accessibilityIdentifier("desktop.folder-views")
+            Toggle("Start in Last Folder", isOn: $store.restoreLastFolder)
+                .disabled(!store.canNavigate)
+                .accessibilityIdentifier("desktop.restore-folder")
+            if store.hasConnection {
+                Toggle("Show Hidden Files", isOn: Binding(
+                    get: { store.showHiddenFiles },
+                    set: { _ in Task { await store.toggleHiddenFiles() } }
+                ))
+                .disabled(!store.canNavigate || store.isLoading)
+                .accessibilityIdentifier("desktop.hidden")
+                Button("Paste") { Task { await store.pasteFiles() } }
+                    .disabled(!canInteract || searching || store.isLoading || store.folderURL == nil)
+                    .accessibilityIdentifier("desktop.paste")
+            }
             Divider()
             Button("Keyboard Shortcut…") { session.shortcut.present() }
                 .accessibilityIdentifier("desktop.shortcut")
@@ -919,7 +1202,7 @@ struct DesktopMenuView: View {
         guard canInteract else { return }
         searching = false
         filesAreFocused = true
-        initialLead = selection.returnFallback(in: store.items, hasPhotos: !photos.entries.isEmpty)
+        initialLead = selection.returnFallback(in: store.items, hasPhotos: hasAttachments)
         if let target = selection.visibleLead(in: store.items) ?? initialLead { spokenFile = target }
     }
 
@@ -940,7 +1223,9 @@ struct DesktopMenuView: View {
 
     private func escape() {
         if popoverSize.finishDrag(commit: false) { return }
-        if renaming != nil { renaming = nil }
+        if session.transfer != nil { session.transfer = nil }
+        else if creatingFolder { creatingFolder = false }
+        else if renaming != nil { renaming = nil }
         else if !pendingTrash.isEmpty { pendingTrash = [] }
         else if session.searchVisible && store.hasConnection {
             if session.filter.query.isEmpty { closeSearch() }
@@ -1000,14 +1285,14 @@ struct DesktopMenuView: View {
         }
         let originalSelection = selection.ids
         Task {
-            if await store.open(item, with: application), selection.ids == originalSelection { dismiss() }
+            if await store.open(item, with: application), !session.isPinned, selection.ids == originalSelection { dismiss() }
         }
     }
 
     private func openSelection() {
         guard !searching, canInteract, pendingTrash.isEmpty, marqueeRect == nil else { return }
         if filesAreFocused, selection.ids.isEmpty, let initialLead, let first = store.items.first,
-           first.selectionKey == initialLead, photos.entries.isEmpty { select(first, modifiers: []) }
+           first.selectionKey == initialLead, !hasAttachments { select(first, modifiers: []) }
         if selection.ids.count == 1, let item = selectedItems.first { open(item) }
     }
 
@@ -1064,6 +1349,7 @@ struct ResizeGrip: NSViewRepresentable {
 
 private struct DesktopItemRow: View {
     let item: DesktopItem
+    let detail: String?
     let isOpening: Bool
     let iconSize: CGFloat
     var body: some View {
@@ -1071,6 +1357,12 @@ private struct DesktopItemRow: View {
             DesktopFileIcon(item: item, size: iconSize)
             Text(item.name).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 4)
+            if let detail, !detail.isEmpty {
+                Text(verbatim: detail)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.tail).frame(maxWidth: 98, alignment: .trailing)
+                    .layoutPriority(-1)
+            }
             if isOpening {
                 ProgressView().controlSize(.small)
             } else if item.isDirectory {
@@ -1126,6 +1418,9 @@ private struct DesktopFileIcon: View {
             }
         }
         .frame(width: size, height: size)
+        .overlay(alignment: .bottomTrailing) {
+            if item.isDownloadPending { CloudDownloadBadge() }
+        }
         .accessibilityHidden(true)
         .task(id: item.selectionKey) { icon = NSWorkspace.shared.icon(forFile: item.url.path) }
     }
@@ -1207,6 +1502,7 @@ struct FilePointerSurface: NSViewRepresentable {
     var shareItem: (() -> NSMenuItem?)?
     var reveal: (() -> Void)?
     var showsGrabCursor = false
+    var localDrag: (() -> LocalFileDrag?)?
 
     func makeNSView(context: Context) -> PointerView { PointerView() }
     func updateNSView(_ view: PointerView, context: Context) {
@@ -1225,6 +1521,7 @@ struct FilePointerSurface: NSViewRepresentable {
     }
 
     final class PointerView: NSView, NSDraggingSource {
+        private(set) var localDrag: LocalFileDrag?
         var actions: FilePointerSurface? {
             didSet {
                 if actions == nil { press = nil }
@@ -1288,6 +1585,7 @@ struct FilePointerSurface: NSViewRepresentable {
             self.press = nil
             hovering = false
             guard let urls = actions?.dragURLs(press.modifierFlags), !urls.isEmpty else { return }
+            localDrag = actions?.localDrag?()
             let draggingItems = FilePointerSurface.draggingItems(for: urls, at: convert(current, from: nil))
             let session = beginDraggingSession(with: draggingItems, event: event, source: self)
             session.draggingFormation = .pile
@@ -1298,6 +1596,10 @@ struct FilePointerSurface: NSViewRepresentable {
         }
 
         func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
+
+        func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+            localDrag = nil
+        }
 
         override func menu(for event: NSEvent) -> NSMenu? {
             actions?.showContext()

@@ -1,5 +1,7 @@
 # Mac App Store 제출 자료
 
+[1.5.0 (빌드 20) 제출 준비 자료](1.5.0.md)에 한국어·영어 업데이트 설명과 심사 메모를 정리했습니다. [빌드와 배포 검증](BUILDING.md)
+
 Folder In Bar 1.4.0 (빌드 19)을 2026년 12월 26일 10:17 KST에 제출하고 [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/a2d4051c-e8ba-437a-847a-75438a7ea79f)에서 심사 대기 상태를 확인했습니다. [접수 기록](submission-status.json) · [한·영 업데이트 설명과 심사 메모](next-update.md) · [배포 검증](../../VALIDATION.md)
 
 Folder In Bar 1.3.0 (빌드 17)을 2026년 12월 19일 23:27 KST에 제출하고 [Apple 심사 상세](https://appstoreconnect.apple.com/apps/6833273093/distribution/reviewsubmissions/details/e4863c4c-3f6d-402d-9385-c9914e81765f)에서 승인됨, 배포 화면에서 배포 준비됨을 확인했습니다. [당시 접수 기록](submission-17.json) · [빌드 및 업로드 방법](BUILDING.md)

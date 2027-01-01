@@ -1,3 +1,5 @@
 "Show my folder in ${applicationName}" = "${applicationName}에서 연결 폴더 보여 줘";
 "Show images modified today in ${applicationName}" = "${applicationName}에서 오늘 수정한 이미지 보여 줘";
 "Show PDFs in ${applicationName}" = "${applicationName}에서 PDF 보여 줘";
+"Open ${favorite} in ${applicationName}" = "${applicationName}에서 ${favorite} 열어 줘";
+"Show recently added files in ${applicationName}" = "${applicationName}에서 최근 추가한 파일 보여 줘";

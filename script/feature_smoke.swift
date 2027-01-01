@@ -6,6 +6,11 @@ func requireFeatureTestApp(_ sourceURL: URL) throws {
     try require(Bundle(url: sourceURL)?.bundleIdentifier == "com.onebutton.desktop.dragtest", "Use an isolated .dragtest bundle")
 }
 
+// macOS exposes the title and the asynchronously loaded subtitle as one AX title.
+func previewShows(_ title: String?, _ filename: String) -> Bool {
+    title == filename || title?.hasPrefix(filename + " – ") == true
+}
+
 func runFolderChecks(root: URL, sourceURL: URL) throws {
     try requireFeatureTestApp(sourceURL)
     let files = FileManager.default
@@ -113,6 +118,50 @@ func runFolderChecks(root: URL, sourceURL: URL) throws {
     try checkPath([favorite])
     try showSidebar()
     screenshot(process.processIdentifier, to: root.appendingPathComponent("folder-sidebar.png"))
+    try press(identified("desktop.item.reference.txt", in: app), "select favorite file")
+    try key(11, to: process.processIdentifier, flags: .maskCommand) // ⌘B
+    try require(until(5) { identified("desktop.attachments.drag", in: app) != nil }, "File-only tray missing")
+    try key(18, to: process.processIdentifier, flags: .maskCommand) // ⌘1
+    try checkFolder(primary, containing: child.lastPathComponent)
+    try doubleClickObserved(checkFolder(primary, containing: child.lastPathComponent))
+    try press(checkFolder(child, containing: "Notes.txt"), "select second file")
+    func trayCount(_ count: Int) -> Bool {
+        guard let handle = identified("desktop.attachments.drag", in: app) else { return false }
+        return [kAXDescriptionAttribute, kAXTitleAttribute, kAXValueAttribute].contains {
+            (value(handle, $0) as? String)?.contains("\(count)개 함께 드래그") == true
+        }
+    }
+    try require(trayCount(1), "Incidental selection leaked into attachments")
+    guard let token = identified("desktop.attachment.reference.txt", in: app) else {
+        throw SmokeFailure(description: "Missing staged reference")
+    }
+    try clickObserved(token)
+    try require(until(4) {
+        guard let trash = identified("desktop.trash", in: app) else { return false }
+        return value(trash, kAXEnabledAttribute) as? Bool == false
+    }, "Tray focus left the selected file available to Trash")
+    try press(checkFolder(child, containing: "Notes.txt"), "reselect second file")
+    try key(11, to: process.processIdentifier, flags: .maskCommand)
+    try require(until(5) { trayCount(2) }, "Could not stage from two folders")
+    func previewTitle() -> String? {
+        let window = children(app, kAXWindowsAttribute).first {
+            value($0, kAXIdentifierAttribute) as? String == "desktop.preview.panel"
+        }
+        return window.flatMap { value($0, kAXTitleAttribute) as? String }
+    }
+    try key(49, to: process.processIdentifier)
+    try require(until(5) { previewShows(previewTitle(), "Notes.txt") }, "Preview did not start at the newly staged item")
+    try key(123, to: process.processIdentifier)
+    try require(until(5) { previewShows(previewTitle(), "reference.txt") }, "Could not preview a file in a different root")
+    try key(53, to: process.processIdentifier)
+    try require(until(5) { previewTitle() == nil && trayCount(2) }, "Preview lost the staged files")
+    try key(19, to: process.processIdentifier, flags: .maskCommand) // ⌘2
+    try checkFolder(favorite, containing: "reference.txt")
+    try require(trayCount(2), "Favorite shortcut cleared the tray")
+    screenshot(process.processIdentifier, to: root.appendingPathComponent("cross-folder.png"))
+    try press(identified("desktop.attachments.clear", in: app), "clear attachments")
+    try require(until(4) { identified("desktop.attachments.drag", in: app) == nil }, "Tray did not clear")
+    print("PASS: numeric folder shortcuts, staging, focus, cross-folder Quick Look, restore and clear")
     try press(identified("desktop.primary", in: app), "switch to primary")
     try checkFolder(primary, containing: child.lastPathComponent)
     print("PASS: adding an independent favorite reopens the popover there and keeps the primary folder")
@@ -264,6 +313,90 @@ func runFolderChecks(root: URL, sourceURL: URL) throws {
     print("PASS: cancel preserves location, confirmed parent access is reusable without changing the main folder or favorites")
 }
 
+func runSearchChecks(root: URL, sourceURL: URL) throws {
+    try requireFeatureTestApp(sourceURL)
+    let fm = FileManager.default
+    let folder = fm.temporaryDirectory.appendingPathComponent("Search-Test-\(UUID())", isDirectory: true)
+    let draft = folder.appendingPathComponent("Reports/Drafts", isDirectory: true)
+    try fm.createDirectory(at: draft, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: folder) }
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    for name in ["7-notes.txt", "Archive.zip", "Movie.mov", "Old.txt", "Reports/Drafts/Result.txt"] {
+        try Data(name.utf8).write(to: folder.appendingPathComponent(name))
+    }
+    try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-14 * 86400)],
+                         ofItemAtPath: folder.appendingPathComponent("Old.txt").path)
+    let process = try launchDragApp(sourceURL, arguments: ["--ui-testing", "--reset-test-state"])
+    defer { stopDragApp(process) }
+    let pid = process.processIdentifier
+    let app = AXUIElementCreateApplication(pid)
+    func get(_ id: String) throws -> AXUIElement {
+        guard until(5, { identified("desktop." + id, in: app) != nil }),
+              let element = identified("desktop." + id, in: app) else {
+            screenshot(pid, to: root.appendingPathComponent("search-failure.png"))
+            throw SmokeFailure(description: "Missing " + id)
+        }
+        return element
+    }
+    func has(_ name: String) -> Bool { identified("desktop.item." + name, in: app) != nil }
+    func selected(_ name: String) -> Bool {
+        guard var element = identified("desktop.item." + name, in: app) else { return false }
+        for _ in 0..<4 {
+            if value(element, kAXSelectedAttribute) as? Bool == true { return true }
+            guard let parent = elementValue(element, kAXParentAttribute) else { break }
+            element = parent
+        }
+        return false
+    }
+    func choose(_ id: String, _ label: String) throws {
+        try press(get("search.options"), "search options")
+        func option() -> AXUIElement? {
+            identified("desktop.filter." + id, in: app) ?? labeled(label, in: app)
+        }
+        try require(until(4) { option() != nil }, "Search option missing: " + id)
+        try press(option(), "filter " + id)
+        pumpRunLoop(0.35)
+    }
+    try connectTestFolder(folder, source: process, sourceURL: sourceURL, sourceAX: app)
+    try showTestPanel(process, at: sourceURL, in: app)
+    try clickObserved(get("item.Old.txt"))
+    try require(until(4) { selected("Old.txt") }, "Initial selection missing")
+    try key(26, to: pid) // 7
+    try require(until(4) { selected("7-notes.txt") && !selected("Old.txt") }, "Type-ahead did not move selection")
+    print("PASS: file-pane type-ahead moves selection without opening the file")
+
+    try key(3, to: pid, flags: .maskCommand)
+    _ = try get("search.field")
+    try choose("archives", "압축 파일")
+    try require(until(4) { has("Archive.zip") && !has("Movie.mov") && !has("Old.txt") }, "Archive filter failed")
+    try choose("videos", "동영상")
+    try require(until(4) { has("Movie.mov") && !has("Archive.zip") }, "Video filter failed")
+    try choose("documents", "문서")
+    try require(until(4) { has("Old.txt") && has("7-notes.txt") && !has("Movie.mov") }, "Document filter failed")
+    try choose("week", "최근 7일")
+    try require(until(4) { has("7-notes.txt") && !has("Old.txt") }, "Week filter failed")
+    try choose("month", "최근 30일")
+    try require(until(4) { has("Old.txt") && !has("Result.txt") }, "Month or shallow search failed")
+    print("PASS: archive, video, document, seven-day and thirty-day filters")
+    try choose("subfolders", "하위 폴더 포함")
+    _ = try get("item.Result.txt")
+    let query = try get("search.field")
+    try require(AXUIElementSetAttributeValue(query, kAXValueAttribute as CFString, "Result" as CFString) == .success,
+                "Could not set nested query")
+    try require(until(5) { has("Result.txt") && !has("7-notes.txt") }, "Nested query did not narrow results")
+    try clickObserved(get("item.Result.txt"))
+    let share = try get("share")
+    try require(until(4) { selected("Result.txt") && value(share, kAXEnabledAttribute) as? Bool == true },
+                "Nested result did not enable sharing")
+    screenshot(pid, to: root.appendingPathComponent("nested.png"))
+    try clickObserved(get("item.Result.txt"), flags: .maskControl)
+    try press(get("show-parent"), "show containing folder")
+    try verifyFolderName("Drafts", in: app)
+    try require(until(4) { identified("desktop.search.field", in: app) == nil }, "Search field remained open")
+    try require(until(4) { selected("Result.txt") }, "Containing folder did not restore the nested selection")
+    print("PASS: combined recursive name and date search, selected nested result, containing folder reveal")
+}
+
 func runCommandChecks(root: URL, sourceURL: URL) throws {
     try requireFeatureTestApp(sourceURL)
     let fm = FileManager.default
@@ -301,6 +434,27 @@ func runCommandChecks(root: URL, sourceURL: URL) throws {
     }
     try connectTestFolder(folder, source: process, sourceURL: sourceURL, sourceAX: app)
     try showTestPanel(process, at: sourceURL, in: app)
+    try Data("temporary".utf8).write(to: folder.appendingPathComponent(".hidden.txt"))
+    try key(47, to: pid, flags: [.maskCommand, .maskShift])
+    try require(until(6) { item(".hidden.txt") != nil }, "Hidden item did not appear")
+    try press(control("pin"), "pin panel")
+    try require(until(4) { labeled("고정 해제", in: app) != nil }, "Window did not pin")
+    let header = try observedFrame(control("folder.name"))
+    let panel = try observedWindowFrame(pid)
+    let point = CGPoint(x: panel.midX, y: panel.minY + 4)
+    try require(hit(point, pid: pid), "Top edge is not visible")
+    try dragBlank(from: point, to: CGPoint(x: point.x - 95, y: point.y + 72))
+    try require(until(3) {
+        guard let label = identified("desktop.folder.name", in: app), let moved = try? observedFrame(label) else { return false }
+        return moved.minY > header.minY + 40
+    }, "Pinned window stayed attached after dragging the header")
+    print("PASS: dragging the pinned header detaches the window")
+    try key(53, to: pid)
+    try require(until(5) { item("A.png") == nil }, "Esc did not dismiss pinned panel")
+    try showTestPanel(process, at: sourceURL, in: app)
+    _ = try control("item.A.png")
+    try require(item(".hidden.txt") == nil && labeled("창 고정", in: app) != nil, "Pin or hidden items survived dismissal")
+    print("PASS: pin and temporary hidden items reset on close")
     try press(control("view.grid"), "grid")
     try clickObserved(control("item.A.png"))
     let added = folder.appendingPathComponent("C.txt")
@@ -313,11 +467,17 @@ func runCommandChecks(root: URL, sourceURL: URL) throws {
     try key(49, to: pid)
     try require(until(5) { window("preview") != nil }, "Space did not open Quick Look")
     func currentTitle() -> String? { window("preview").flatMap { value($0, kAXTitleAttribute) as? String } }
-    try require(currentTitle() == "A.png", "Selection lost on live update")
+    try require(previewShows(currentTitle(), "A.png"), "Selection lost on live update")
+    try require(until(4) { currentTitle()?.contains("160 × 120 px") == true }, "Image dimensions missing in Quick Look")
+    for action in ["open", "share"] {
+        let button = try control("preview." + action)
+        try require(value(button, kAXEnabledAttribute) as? Bool == true, "Quick Look action disabled: " + action)
+    }
+    print("PASS: Quick Look exposes Open in Default App and Share without selecting an external service")
     pumpRunLoop(0.7)
     screenshot(pid, to: root.appendingPathComponent("quick-look.png"))
     try key(124, to: pid)
-    try require(until(4) { currentTitle() == "B.pdf" }, "Next preview missing")
+    try require(until(4) { previewShows(currentTitle(), "B.pdf") }, "Next preview missing")
     try key(49, to: pid)
     try require(until(6) { window("preview") == nil && item("A.png") != nil }, "Preview did not restore popover")
     print("PASS: grid, live add/remove with selection, Space opens and closes Quick Look, next PDF and popover restoration")
@@ -330,11 +490,14 @@ func runCommandChecks(root: URL, sourceURL: URL) throws {
     try press(control("search.done"), "done")
     try clickObserved(control("item.A.png"))
     try clickObserved(control("item.A.png"), flags: .maskControl)
-    for label in ["다음으로 열기", "복사", "경로 복사", "이름 변경…"] {
+    for label in ["다음으로 열기", "첨부 모음에 담기", "복사", "이미지 복사", "경로 복사", "이름 변경…"] {
         try require(until(3) { labeled(label, in: app) != nil }, "Missing file action " + label)
     }
     try press(labeled("이름 변경…", in: app), "rename")
     let name = try control("rename.name")
+    try require(until(3) {
+        value(name, kAXSelectedTextAttribute) as? String == "A"
+    }, "Rename should initially select the filename without .png")
     try require(AXUIElementSetAttributeValue(name, kAXValueAttribute as CFString, "New image.png" as CFString) == .success,
                 "Could not type new name")
     try press(control("rename.confirm"), "confirm name")
@@ -361,7 +524,10 @@ func runCommandChecks(root: URL, sourceURL: URL) throws {
         throw SmokeFailure(description: "Open With or TextEdit missing")
     }
     try hoverObserved(openWith)
-    func textEdit() -> AXUIElement? { identified("desktop.open-with." + editor.lastPathComponent, in: app) }
+    func textEdit() -> AXUIElement? {
+        let id = "desktop.open-with." + editor.lastPathComponent
+        return find([openWith]) { value($0, kAXIdentifierAttribute) as? String == id } ?? identified(id, in: app)
+    }
     try require(until(4) { textEdit() != nil }, "TextEdit missing in Open With")
     try press(textEdit(), "open temp file in TextEdit")
     try closeDragFixtureDocument(added)
@@ -393,15 +559,173 @@ func runCommandChecks(root: URL, sourceURL: URL) throws {
     print("PASS: live refresh keeps the visible row in place in a 300+ item folder")
 }
 
+func hit(_ position: CGPoint, pid: pid_t) -> Bool {
+    var element: AXUIElement?
+    var actual: pid_t = -1
+    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(position.x), Float(position.y), &element) == .success,
+          let element, AXUIElementGetPid(element, &actual) == .success else { return false }
+    return actual == pid
+}
+
+func runManagementChecks(root: URL, sourceURL: URL) throws {
+    try requireFeatureTestApp(sourceURL)
+    let fm = FileManager.default
+    let folder = fm.temporaryDirectory.appendingPathComponent("Management-Test-\(UUID())", isDirectory: true)
+    try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: folder) }
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    let original = folder.appendingPathComponent("A.txt")
+    let duplicate = folder.appendingPathComponent("A 2.txt")
+    let target = folder.appendingPathComponent("Sorted", isDirectory: true)
+    let bytes = Data("Sample text for Folder In Bar".utf8)
+    try bytes.write(to: original)
+    let process = try launchDragApp(sourceURL, arguments: ["--ui-testing", "--reset-test-state"])
+    defer { stopDragApp(process) }
+    let pid = process.processIdentifier
+    let app = AXUIElementCreateApplication(pid)
+    func get(_ id: String) throws -> AXUIElement {
+        guard until(5, { identified("desktop." + id, in: app) != nil }),
+              let element = identified("desktop." + id, in: app) else {
+            screenshot(pid, to: root.appendingPathComponent("management-failure.png"))
+            throw SmokeFailure(description: "Missing " + id)
+        }
+        return element
+    }
+    try connectTestFolder(folder, source: process, sourceURL: sourceURL, sourceAX: app)
+    try showTestPanel(process, at: sourceURL, in: app)
+    try clickObserved(get("item.A.txt"))
+    try key(2, to: pid, flags: .maskCommand)
+    _ = try get("item.A 2.txt")
+    try require(try Data(contentsOf: duplicate) == bytes, "Duplicate did not preserve file contents")
+    print("PASS: ⌘D duplicates the selected file and keeps its extension")
+    try key(45, to: pid, flags: [.maskCommand, .maskShift])
+    let field = try get("rename.name")
+    try require(AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, "Sorted" as CFString) == .success,
+                "Could not set new folder name")
+    try press(get("rename.confirm"), "create test folder")
+    _ = try get("item.Sorted")
+    try require(try fm.contentsOfDirectory(atPath: target.path).isEmpty, "New folder should be empty")
+    print("PASS: ⇧⌘N creates an empty folder with the chosen name")
+
+    try clickObserved(get("item.A.txt"), flags: .maskControl)
+    try require(until(4) { labeled("ZIP으로 압축", in: app) != nil }, "No ZIP command")
+    try press(labeled("ZIP으로 압축", in: app), "compress the original")
+    let archive = folder.appendingPathComponent("A.txt.zip")
+    try require(until(5) { fm.fileExists(atPath: archive.path) }, "Missing ZIP")
+    let unzip = Process()
+    let output = Pipe()
+    unzip.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+    unzip.arguments = ["-p", archive.path, "A.txt"]
+    unzip.standardOutput = output
+    try unzip.run()
+    let unpacked = output.fileHandleForReading.readDataToEndOfFile()
+    unzip.waitUntilExit()
+    try require(unzip.terminationStatus == 0 && unpacked == bytes, "ZIP content mismatch")
+    print("PASS: the ZIP command produces an archive readable by macOS unzip with matching contents")
+
+    for (source, action) in [(original, "copy"), (duplicate, "move")] {
+        let row = try get("item." + source.lastPathComponent)
+        try clickObserved(row)
+        let frame = try observedFrame(get("item.Sorted"))
+        try require(process.isActive, "Test app is not active before internal drag")
+        try dragFile(row, to: CGPoint(x: frame.midX, y: frame.midY), sourcePID: pid)
+        let confirm = try get("transfer." + action)
+        let destination = target.appendingPathComponent(source.lastPathComponent)
+        try require(!fm.fileExists(atPath: destination.path), "Drag changed a file before confirmation")
+        try press(confirm, "confirm internal " + action)
+        try require(until(6) { (try? Data(contentsOf: destination)) == bytes }, "Missing result of " + action)
+        try require(fm.fileExists(atPath: source.path) == (action == "copy"), "Unexpected source state after " + action)
+        print("PASS: internal drag and explicit \(action) preserved contents and correct source state")
+    }
+    try require(try Data(contentsOf: original) == bytes, "Original was changed during file management")
+}
+
+func runImportChecks(sourceURL: URL, senderURL: URL) throws {
+    try requireFeatureTestApp(sourceURL)
+    try requireSandboxed(senderURL, readOnly: true)
+    try require(Bundle(url: senderURL)?.bundleIdentifier == "com.onebutton.desktop.drag-fixture", "Unexpected drag sender")
+    let fm = FileManager.default
+    let folder = fm.temporaryDirectory.appendingPathComponent("Import-\(UUID())", isDirectory: true)
+    let inbox = folder.appendingPathComponent("Inbox", isDirectory: true)
+    try fm.createDirectory(at: inbox, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: folder) }
+    let probe = inbox.appendingPathComponent("preflight.txt")
+    let marker = Data("Existing file".utf8)
+    try marker.write(to: probe)
+    let sender = try launchDragApp(senderURL, arguments: ["--send", probe.path])
+    defer { stopDragApp(sender) }
+    let fixture = AXUIElementCreateApplication(sender.processIdentifier)
+    try require(until(5) { receiveState(fixture)?["preflightDenied"] as? Bool == true }, "Sender can access Inbox")
+    let app = try launchDragApp(sourceURL, arguments: ["--ui-testing", "--reset-test-state"])
+    defer { stopDragApp(app) }
+    let ax = AXUIElementCreateApplication(app.processIdentifier)
+    try connectTestFolder(folder, source: app, sourceURL: sourceURL, sourceAX: ax)
+    try showTestPanel(app, at: sourceURL, in: ax)
+    try press(identified("desktop.pin", in: ax), "pin for external drag")
+    try require(until(4) { labeled("고정 해제", in: ax) != nil }, "Could not pin for drag")
+    sender.activate(options: [])
+    try require(until(4) { sender.isActive }, "Could not activate drag sender")
+    guard let item = identified("fixture.dropzone", in: fixture),
+          let row = identified("desktop.item.Inbox", in: ax) else { throw SmokeFailure(description: "Missing drag endpoints") }
+    let from = try observedFrame(item)
+    let to = try observedFrame(row)
+    let end = CGPoint(x: to.midX, y: to.midY)
+    try require(hit(CGPoint(x: from.midX, y: from.midY), pid: sender.processIdentifier) && hit(end, pid: app.processIdentifier),
+                "Import source or destination is obscured")
+    try dragFile(item, to: end, sourcePID: sender.processIdentifier)
+    let copy = inbox.appendingPathComponent("incoming.txt")
+    try require(until(8) { (try? Data(contentsOf: copy)) == Data("Incoming sample".utf8) }, "Import did not reach Inbox")
+    try require(until(4) { receiveState(fixture)?["copySent"] as? Bool == true }, "Source changed or drag was not copy-only")
+    try require(try Data(contentsOf: probe) == marker && !fm.fileExists(atPath: folder.appendingPathComponent("incoming.txt").path),
+                "Unexpected modification in either folder")
+    print("PASS: external file URL copied to Inbox, preserving sender bytes and unrelated files")
+    pumpRunLoop(0.65)
+    try require(hit(end, pid: app.processIdentifier), "Inbox obscured after reload")
+    try dragFile(item, to: end, sourcePID: sender.processIdentifier, hover: 2)
+    try require(until(3) { receiveState(fixture)?["copySent"] as? Bool == true }, "Promise drag rejected")
+    try verifyFolderName("Inbox", in: ax)
+    let promised = inbox.appendingPathComponent("promised.txt")
+    try require(until(8) { (try? Data(contentsOf: promised)) == Data("Promised sample".utf8) },
+                "Promised file did not reach the spring-loaded Inbox")
+    print("PASS: hovering enters Inbox and a promised file is delivered there")
+    let title = "Folder In Bar — UI Test \(app.processIdentifier)"
+    var allowed: Set<pid_t> = [app.processIdentifier]
+    if let relay = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.MenuBarAgent").first {
+        allowed.insert(relay.processIdentifier)
+    }
+    func testButton() -> AXUIElement? {
+        menuBarControl(ownerPIDs: allowed) { button in
+            [kAXDescriptionAttribute, kAXTitleAttribute, kAXHelpAttribute, kAXIdentifierAttribute].contains { value(button, $0) as? String == title }
+        }
+    }
+    if testButton() == nil, let control = overflowControl(),
+       value(control, kAXDescriptionAttribute) as? String == "가려진 메뉴 막대 항목 보기" {
+        try clickObserved(control)
+        pumpRunLoop(0.6)
+    }
+    guard let button = testButton(), let frame = try? observedFrame(button), !frame.isEmpty else {
+        print("SKIP: Menu bar button is not directly exposed by the isolated test process")
+        return
+    }
+    try dragFile(item, to: CGPoint(x: frame.midX, y: frame.midY), sourcePID: sender.processIdentifier)
+    let numbered = inbox.appendingPathComponent("incoming 2.txt")
+    try require(until(8) { (try? Data(contentsOf: numbered)) == Data("Incoming sample".utf8) },
+                "Status button did not accept the file")
+    print("PASS: direct menu bar drop preserved the earlier copy")
+}
+
 func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     try requireFeatureTestApp(sourceURL)
     try requireSandboxed(receiverURL, readOnly: true)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Folder-Test-\(UUID())", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: folder) }
     let report = folder.appendingPathComponent("notes.PDF")
     let photo = folder.appendingPathComponent("image.png")
-    let data = Data("Test document".utf8)
+    let page = NSTextField(labelWithString: "Test document")
+    page.sizeToFit()
+    let data = page.dataWithPDF(inside: page.bounds)
     try data.write(to: report)
     try Data("Filter by extension".utf8).write(to: photo)
     let receiver = try launchDragApp(receiverURL, arguments: ["--probe", report.path])
@@ -447,6 +771,18 @@ func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     let image = "item." + photo.lastPathComponent
     _ = try get(file)
     _ = try get(image)
+    try press(get("pin"), "pin before switching apps")
+    try require(until(3) { labeled("고정 해제", in: app) != nil }, "Pin not enabled")
+    receiver.activate(options: [])
+    try require(until(4) { receiver.isActive }, "Receiver did not activate")
+    pumpRunLoop(0.5)
+    try require(ownedOnscreenWindow(process.processIdentifier) != nil && identified("desktop." + file, in: app) != nil,
+                "Pinned popover disappeared on app switch")
+    process.activate(options: [])
+    try require(until(4) { process.isActive }, "Source did not reactivate")
+    try press(get("pin"), "unpin after switching apps")
+    try require(until(3) { labeled("창 고정", in: app) != nil }, "Pin not disabled")
+    print("PASS: pinned popup survives an app switch and can be unpinned")
     try checkShare(false)
     let photoButton = try observedFrame(get("photos"))
     try press(try get(image), "select temporary image")
@@ -521,13 +857,6 @@ func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     let frame = try observedFrame(zone)
     let point = CGPoint(x: frame.minX + 48, y: frame.midY)
     let start = try observedFrame(handle)
-    func hit(_ position: CGPoint, pid: pid_t) -> Bool {
-        var element: AXUIElement?
-        var actual: pid_t = -1
-        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(position.x), Float(position.y), &element) == .success,
-              let element, AXUIElementGetPid(element, &actual) == .success else { return false }
-        return actual == pid
-    }
     try require(hit(point, pid: receiver.processIdentifier) && hit(CGPoint(x: start.midX, y: start.midY), pid: process.processIdentifier),
                 "Drop source or destination is obscured")
     try dragFile(handle, to: point, sourcePID: process.processIdentifier)
@@ -567,6 +896,38 @@ func runFeatureChecks(root: URL, sourceURL: URL, receiverURL: URL) throws {
     let restored = until(3) { (try? observedWindowFrame(pid).size) == before.size }
     try require(restored, "Esc didn't restore the panel size: \(before.size) -> \(String(describing: try? observedWindowFrame(pid).size))")
     print("PASS: Esc during resize restores the panel and ignores further movement")
+    let subfolder = folder.appendingPathComponent("More", isDirectory: true)
+    let text = Data("Cross-folder test".utf8)
+    try FileManager.default.createDirectory(at: subfolder, withIntermediateDirectories: false)
+    try text.write(to: subfolder.appendingPathComponent("other.txt"))
+    _ = try get("item.More")
+    try click(file)
+    try key(11, to: pid, flags: .maskCommand)
+    try checkShare(true, label: "첨부 항목 1개 공유…")
+    try doubleClickObserved(get("item.More"))
+    try click("item.other.txt")
+    try key(11, to: pid, flags: .maskCommand)
+    try checkShare(true, label: "첨부 항목 2개 모두 공유…")
+    try click("photos")
+    try press(get("photos.all"), "add a photo to files from two folders")
+    try checkShare(true, label: "첨부 항목 3개 모두 공유…")
+    let batch = try get("attachments.drag")
+    let bounds = try observedFrame(batch)
+    try require(hit(point, pid: receiver.processIdentifier) && hit(CGPoint(x: bounds.midX, y: bounds.midY), pid: pid),
+                "Staged drag is obscured")
+    try dragFile(batch, to: point, sourcePID: pid)
+    try require(until(6) { (receiveState(target)?["drops"] as? [[String: Any]])?.count == 5 }, "Missing staged drop")
+    guard let result = receiveState(target), let received = result["drops"] as? [[String: Any]],
+          let actions = result["sourceMasks"] as? [UInt], received.count == 5 else {
+        throw SmokeFailure(description: "Unreadable staged drop")
+    }
+    try require(actions == [NSDragOperation.copy.rawValue, NSDragOperation.copy.rawValue] &&
+                received[2]["sha256"] as? String == hash(data) && received[3]["sha256"] as? String == hash(text) &&
+                (received[4]["name"] as? String)?.hasSuffix(".png") == true && (received[4]["byteCount"] as? Int ?? 0) > 0,
+                "Wrong staged contents or operation")
+    try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
+        .write(to: root.appendingPathComponent("staged.json"))
+    print("PASS: PDF, text from another folder and generated photo received together in order, copy only")
     if CommandLine.arguments.contains("--check-photo-window") {
         stopDragApp(process)
         try require(until(8) { NSRunningApplication.runningApplications(withBundleIdentifier: "com.onebutton.desktop.dragtest").isEmpty },
@@ -644,14 +1005,20 @@ func checkSystemPicker(_ url: URL) throws {
 setbuf(stdout, nil)
 do {
     let args = CommandLine.arguments
-    try require(args.count == 4 || (args.count == 5 && args[3] != "--check-folders" && args[4] == "--check-photo-window"),
-                "usage: feature_smoke.sh RESULT_DIRECTORY TEST_APP ( --check-folders | --check-commands | RECEIVER [--check-photo-window] )")
+    try require(args.count == 4 || (args.count == 5 && !args[3].hasPrefix("--") && ["--check-photo-window", "--check-import"].contains(args[4])),
+                "usage: feature_smoke.sh RESULT_DIRECTORY TEST_APP ( --check-folders | --check-commands | --check-search | --check-management | RECEIVER [--check-photo-window|--check-import] )")
     let root = URL(fileURLWithPath: args[1])
     let sourceURL = URL(fileURLWithPath: args[2])
     if args[3] == "--check-commands" {
         try runCommandChecks(root: root, sourceURL: sourceURL)
+    } else if args[3] == "--check-management" {
+        try runManagementChecks(root: root, sourceURL: sourceURL)
+    } else if args[3] == "--check-search" {
+        try runSearchChecks(root: root, sourceURL: sourceURL)
     } else if args[3] == "--check-folders" {
         try runFolderChecks(root: root, sourceURL: sourceURL)
+    } else if args.count == 5 && args[4] == "--check-import" {
+        try runImportChecks(sourceURL: sourceURL, senderURL: URL(fileURLWithPath: args[3]))
     } else {
         try runFeatureChecks(root: root, sourceURL: sourceURL, receiverURL: URL(fileURLWithPath: args[3]))
     }

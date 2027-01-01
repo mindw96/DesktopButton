@@ -214,3 +214,196 @@ final class FolderFilterTests: XCTestCase {
         XCTAssertNotNil(store.errorMessage)
     }
 }
+
+extension FolderFilterTests {
+    func testDocumentVideoArchiveAndPrefixFilters() {
+        let items = ["a.docx", "b.PDF", "c.pages", "d.MOV", "e.mkv", "f.zip", "g.7z", "folder.zip"].map {
+            DesktopItem(url: URL(fileURLWithPath: "/test/" + $0), name: $0, isDirectory: $0 == "folder.zip",
+                        tags: $0 == "b.PDF" ? ["Project Alpha"] : [])
+        }
+        XCTAssertEqual(FolderFilter(kind: .documents).applying(to: items), Array(items[0...2]))
+        XCTAssertEqual(FolderFilter(kind: .videos).applying(to: items), Array(items[3...4]))
+        XCTAssertEqual(FolderFilter(kind: .archives).applying(to: items), Array(items[5...6]))
+        XCTAssertEqual(FolderFilter(query: "EXT:pdf").applying(to: items), [items[1]])
+        XCTAssertEqual(FolderFilter(query: "tag: alpha").applying(to: items), [items[1]])
+        XCTAssertTrue(FolderFilter(query: "tag:alpha", kind: .videos).applying(to: items).isEmpty)
+    }
+
+    func testRollingDateFiltersUseWholeCalendarDaysAndDistinguishDateAdded() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 11, hour: 13)))
+        let start = calendar.startOfDay(for: now)
+        let items = try [-30, -29, -7, -6, 0, 1].map { offset in
+            DesktopItem(url: URL(fileURLWithPath: "/test/\(offset)"), name: String(offset), isDirectory: false,
+                        addedDate: offset == -30 ? now : nil,
+                        modifiedDate: try XCTUnwrap(calendar.date(byAdding: .day, value: offset, to: start)))
+        }
+        for (range, expected) in [(FolderFilter.DateRange.week, [3, 4]), (.month, [1, 2, 3, 4]), (.recentlyAdded, [0])] {
+            XCTAssertEqual(FolderFilter(date: range).applying(to: items, now: now, calendar: calendar),
+                           expected.map { items[$0] })
+        }
+    }
+
+    func testRollingDateFiltersDoNotLoseFirstHourAfterMidnightDSTChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Sao_Paulo"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2018, month: 11, day: 4, hour: 12)))
+        XCTAssertEqual(calendar.component(.hour, from: calendar.startOfDay(for: now)), 1)
+        for range in [FolderFilter.DateRange.week, .month, .recentlyAdded] {
+            let day = try XCTUnwrap(calendar.date(byAdding: .day, value: 1 - range.days, to: now))
+            let boundary = calendar.startOfDay(for: day)
+            let items = [-1.0, 0.0].map { offset in
+                let date = boundary.addingTimeInterval(offset)
+                return DesktopItem(url: URL(fileURLWithPath: "/test/\(offset)"), name: String(offset),
+                                   isDirectory: false, addedDate: date, modifiedDate: date)
+            }
+            XCTAssertEqual(FolderFilter(date: range).applying(to: items, now: now, calendar: calendar), [items[1]])
+        }
+    }
+
+    func testTypeAheadUsesPrefixAndResetsAfterPause() throws {
+        let folder = try temporaryFolder()
+        for name in ["a1.pdf", "a2.pdf", "second.pdf"] {
+            try Data([1]).write(to: folder.appendingPathComponent(name))
+        }
+        let items = DesktopSort.name.sorted(try DesktopItem.contents(of: folder), direction: .ascending)
+        var typing = TypeAhead()
+        XCTAssertEqual(typing.match("A", at: 1, in: items), items[0])
+        XCTAssertEqual(typing.match("2", at: 1.1, in: items), items[1])
+        XCTAssertNil(typing.match(" ", at: 1.2, in: items))
+        XCTAssertNil(typing.match("e", at: 3, in: items))
+        XCTAssertEqual(typing.match("s", at: 4, in: items), items[2])
+    }
+
+    private func connected(_ folder: URL) async throws -> DesktopStore {
+        let defaults = isolatedDefaults()
+        let bookmark = try folder.bookmarkData(options: [.withSecurityScope])
+        defaults.set(bookmark, forKey: "desktopBookmark")
+        defaults.set(bookmark, forKey: "desktopWritableBookmark")
+        let store = DesktopStore(defaults: defaults)
+        await store.refresh()
+        XCTAssertNil(store.errorMessage)
+        return store
+    }
+
+    func testRecursiveMatchesNavigateOpenAndDragWithoutChangingTheSidebar() async throws {
+        let root = try temporaryFolder()
+        let outside = try temporaryFolder()
+        let fm = FileManager.default
+        for name in ["Topic/Drafts", ".private", "Package.app"] {
+            let child = root.appendingPathComponent(name, isDirectory: true)
+            try fm.createDirectory(at: child, withIntermediateDirectories: true)
+            try Data([1]).write(to: child.appendingPathComponent("same.pdf"))
+        }
+        try Data([2]).write(to: root.appendingPathComponent("same.pdf"))
+        try Data([3]).write(to: outside.appendingPathComponent("same.pdf"))
+        try fm.createSymbolicLink(at: root.appendingPathComponent("Alias"), withDestinationURL: outside)
+        let store = try await connected(root)
+        let children = store.subfolders
+        let filter = FolderFilter(query: "same", kind: .pdf, includeSubfolders: true)
+        await store.setFilter(filter)
+        XCTAssertEqual(store.items.count, 2)
+        XCTAssertEqual(store.subfolders, children)
+        let nested = try XCTUnwrap(store.items.first(where: store.isNested))
+        XCTAssertEqual(store.relativeParent(of: nested), "Topic › Drafts")
+        XCTAssertEqual(store.dragURLs(for: store.items), store.items.map(\.url))
+        var launched: URL?
+        let ok = await store.open(nested) { launched = $0 }
+        XCTAssertTrue(ok)
+        XCTAssertEqual(launched, nested.url)
+        await store.moveToTrash([nested])
+        XCTAssertTrue(fm.fileExists(atPath: nested.url.path))
+        await store.toggleHiddenFiles()
+        XCTAssertEqual(store.items.count, 3)
+        store.resetHiddenFiles()
+        XCTAssertEqual(store.items.count, 2)
+        await store.setFilter(FolderFilter(query: "Drafts", kind: .folders, includeSubfolders: true))
+        let drafts = try XCTUnwrap(store.items.first)
+        let entered = await store.navigate(.child(drafts))
+        XCTAssertTrue(entered)
+        XCTAssertEqual(store.location.path.map(\.name), ["Topic", "Drafts"])
+        XCTAssertEqual(store.items.map(\.url), [nested.url])
+        XCTAssertEqual(store.filter, FolderFilter())
+    }
+
+    func testReplacedParentBlocksNestedExportEvenWhenOriginalFileIsHardLinked() async throws {
+        let root = try temporaryFolder(), fm = FileManager.default
+        let child = root.appendingPathComponent("sub", isDirectory: true)
+        try fm.createDirectory(at: child, withIntermediateDirectories: true)
+        let file = child.appendingPathComponent("first.txt")
+        let other = root.appendingPathComponent("second.txt")
+        try Data([1]).write(to: file)
+        try Data([2]).write(to: other)
+        let store = try await connected(root)
+        await store.setFilter(FolderFilter(query: "ext:txt", includeSubfolders: true))
+        let nested = try XCTUnwrap(store.items.first(where: store.isNested))
+        let shelf = AttachmentShelf(store: store)
+        XCTAssertTrue(shelf.add(store.items))
+        let old = root.appendingPathComponent("old", isDirectory: true)
+        try fm.moveItem(at: child, to: old)
+        try fm.createDirectory(at: child, withIntermediateDirectories: true)
+        try fm.linkItem(at: old.appendingPathComponent("first.txt"), to: file)
+        XCTAssertEqual(nested.fileIdentity, FileIdentity(file))
+        XCTAssertTrue(store.dragURLs(for: store.items).isEmpty)
+        let opened = await store.open(nested) { _ in XCTFail("Opened through a replaced folder") }
+        XCTAssertFalse(opened)
+        XCTAssertNil(shelf.validatedURLs())
+        XCTAssertEqual(shelf.invalid, Set([try XCTUnwrap(nested.selectionKey)]))
+        shelf.remove(nested)
+        XCTAssertEqual(shelf.validatedURLs(), [other])
+    }
+
+    func testRecursiveLookupRechecksVisibilityAndIdentityBeforeEnteringEachFolder() async throws {
+        let root = try temporaryFolder(), outside = try temporaryFolder(), fm = FileManager.default
+        var hidden = root.appendingPathComponent("Hidden", isDirectory: true)
+        let replaced = root.appendingPathComponent("Replaced", isDirectory: true)
+        for folder in [hidden, replaced] {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+            try Data([1]).write(to: folder.appendingPathComponent("private.txt"))
+        }
+        let initial = try DesktopItem.contents(of: root)
+        XCTAssertEqual(initial.count, 2)
+        let listedHidden = try XCTUnwrap(initial.first { $0.url.lastPathComponent == "Hidden" }?.url)
+        var values = URLResourceValues()
+        values.isHidden = true
+        try hidden.setResourceValues(values)
+        let moved = outside.appendingPathComponent("Moved", isDirectory: true)
+        try fm.moveItem(at: replaced, to: moved)
+        try fm.createSymbolicLink(at: replaced, withDestinationURL: moved)
+        let result = try await SearchListing.build((root, initial), sort: .name, dates: false, hidden: false,
+                                                   filter: FolderFilter(includeSubfolders: true))
+        XCTAssertTrue(result.incomplete)
+        XCTAssertTrue(result.parents.isEmpty)
+        XCTAssertFalse(result.snapshot.items.contains { $0.url == listedHidden || $0.name == "private.txt" })
+        let expanded = try await SearchListing.build((root, initial), sort: .name, dates: false, hidden: true,
+                                                     filter: FolderFilter(includeSubfolders: true))
+        XCTAssertEqual(expanded.parents[listedHidden.path]?.first?.isHidden, true)
+        XCTAssertEqual(expanded.snapshot.items.first { $0.url == listedHidden }?.isHidden, true)
+        XCTAssertEqual(expanded.snapshot.items.filter { $0.name == "private.txt" }.count, 1)
+    }
+
+    func testClearingRecursiveScopeSupersedesPendingLookup() async throws {
+        let folder = try temporaryFolder()
+        let fm = FileManager.default
+        let child = folder.appendingPathComponent("sub", isDirectory: true)
+        try fm.createDirectory(at: child, withIntermediateDirectories: false)
+        try Data([1]).write(to: child.appendingPathComponent("sample.txt"))
+        var pending: CheckedContinuation<DesktopSnapshot?, Error>?
+        var calls = 0
+        let store = DesktopStore(defaults: isolatedDefaults()) { _, _ in
+            calls += 1
+            if calls == 2 { return try await withCheckedThrowingContinuation { pending = $0 } }
+            return (folder, try DesktopItem.contents(of: folder))
+        }
+        await store.refresh()
+        let lookup = Task { await store.setFilter(FolderFilter(query: "sample", includeSubfolders: true)) }
+        while pending == nil { await Task.yield() }
+        XCTAssertFalse(store.canUseItems)
+        await store.setFilter(FolderFilter())
+        pending?.resume(returning: (folder, try DesktopItem.contents(of: folder)))
+        await lookup.value
+        XCTAssertEqual(store.items.map(\.name), ["sub"])
+        XCTAssertTrue(store.canUseItems)
+    }
+}
