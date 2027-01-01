@@ -13,6 +13,10 @@ options=(-project OneButton.xcodeproj -derivedDataPath "$data"
 # Older hosted SDKs cannot compile the PhotosUI APIs even behind #available.
 sdk=$(xcrun --sdk macosx --show-sdk-version)
 IFS=. read -r major minor patch <<< "$sdk"
+# SDK 26 ships removefileat but its Darwin module omits removefile.h.
+if (( major < 27 )); then
+    options+=("SWIFT_OBJC_BRIDGING_HEADER=$(xcrun --sdk macosx --show-sdk-path)/usr/include/removefile.h")
+fi
 if (( major < 27 || (major == 27 && minor < 3) )); then
     echo "Using the PhotosUI fallback with macOS SDK $sdk"
     options+=('OTHER_SWIFT_FLAGS=$(inherited) -DLEGACY_PHOTOS_SDK')
